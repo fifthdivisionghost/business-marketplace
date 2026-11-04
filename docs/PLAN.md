@@ -1,10 +1,10 @@
 # M0 plan and review package — SPEC 1.1
 
-Status: **M0 documentation prepared; prerequisite verification BLOCKED; human review PENDING. M1 NOT STARTED.** Read SPEC in full; no application implementation, package installation, schema or migration was created. Evidence date: 4 November 2026 (Asia/Kolkata). No environment configuration was changed or published.
+Status: **M0 documentation independently reviewed; targeted corrections prepared for review. M0 prerequisite closure/exception and M1 authorization remain PENDING. M1 NOT STARTED.** Read SPEC in full; no application implementation, package installation, schema or migration was created. Original prerequisite evidence date: 4 November 2026 (Asia/Kolkata). Those observations are historical, not a fresh check of every source in the current published environment. No environment configuration was changed or published by these corrections.
 
 ## Inspection and observed prerequisites
 
-Baseline: `0cfd006bb162313ddb31a3122c58a5baa5617752`, origin `fifthdivisionghost/business-marketplace`, main. `git status --porcelain=v1` was empty; `git ls-files` contained only `docs/SPEC.md`. No existing agent instructions, dependencies, lockfiles, CI, version pins, tests or application code were present. The seven new files comprise the M0 diff; SPEC is unchanged.
+Baseline: `0cfd006bb162313ddb31a3122c58a5baa5617752`, origin `fifthdivisionghost/business-marketplace`, main. `git status --porcelain=v1` was empty; `git ls-files` contained only `docs/SPEC.md`. No existing agent instructions, dependencies, lockfiles, CI, version pins, tests or application code were present. The original seven files comprise the M0 package. This correction changes PLAN, ACCEPTANCE and RISKS only; SPEC is unchanged.
 
 | Check / exact operation | Observed result | Interpretation |
 | --- | --- | --- |
@@ -17,7 +17,7 @@ Baseline: `0cfd006bb162313ddb31a3122c58a5baa5617752`, origin `fifthdivisionghost
 
 Network checks used Python `urllib.request.urlopen(url, timeout=20)` through inherited proxy and CA with TLS verification. Approved command-runner escalation is needed for some network/Docker operations; sandbox errors alone do not establish infrastructure failure. No credential values were inspected or printed. No package or container was installed.
 
-| Source request | Result on this instance |
+| Source request | Original M0 observation (not retried in this correction) |
 | --- | --- |
 | `https://registry.npmjs.org/<package>/latest` for the packages below | HTTP 200; candidate metadata inspected |
 | `https://github.com/advisories/GHSA-xg6x-h9c9-2m83` | HTTP 200; advisory reachable; full newer-advisory review remains open |
@@ -38,6 +38,25 @@ Official source documents read through `raw.githubusercontent.com` (HTTP 200):
 - `Cisco-Talos/clamav-documentation/main/src/manual/Installing/Docker.md`: official images and memory considerations, including reload overhead. Its dated memory guidance is not a measured sizing result.
 
 Mutable main/master documentation is discovery evidence, not proof of API behavior for an installed version. Tag/commit matching, source integrity and installed-version integration verification remain required. No remembered API is treated as verified.
+
+## Prerequisite timing and proposed exception — approval required
+
+The current runtime status reports unrestricted HTTP policy enforced; that observation does not establish successful requests to Garage, OSV or version-specific documentation. The original 403 observations above remain historical evidence. These targeted corrections do not retry research or claim that access/compatibility has now passed.
+
+| Work / gate | What genuinely depends on it | Closure required |
+| --- | --- | --- |
+| Explicit M0 closure and separate permission to start M1 | Every M1 implementation action | Human approval is still absent; this correction request does not authorize M1 |
+| SPEC §2 M0 network verification | Registry, official Better Auth docs/security advisories, storage docs and dependency audit-source access | Retry required sources through supported routes and record actual results; accessible official version-matched mirrors may supply evidence. Original inaccessible storage source remains an M0 gate issue unless E01 is explicitly approved |
+| M1-specific package/API and security checks | Selected supported stable Node/Next/Prisma/Better Auth versions, DB sessions/revocation/roles, admin MFA and recovery, mail capture and compatible local DB tooling | Before using the affected APIs, verify version-matched authoritative docs, advisories and tool compatibility. Prove installed behavior during M1 with meaningful real integration tests before M1 exit; no approval exception for unverified essential auth/security APIs |
+| Docker daemon and Compose | Real M1 PostgreSQL/mail integration | Reconfirm availability on the working instance before integration; original daemon availability is not a container test |
+| Admin login-method/MFA design D04 | Enabling any administrator login/read/action | Resolve supported methods, session-bound challenge/evidence and recovery semantics before enabling them; no production/admin privilege without completed MFA |
+| Storage product research, licensing, maintenance, required S3 operations and backup design | M5a storage/upload/quarantine/scanner integration, not M1 authentication | Complete and obtain human verification before M5a begins or earlier if any earlier work uses storage. This technical timing does not waive the M0 documentation/network contract |
+| ClamAV image/signatures, measured capacity and object-store integration | M5a real scanning; M5b release/downloads | Verify/pin/measure at the relevant stage; not a reason to implement these services in M1 |
+| NDA supersession/reactivation D05 | M4 grant/version authorization | Confirm policy with reviewers and qualified counsel before M4 implementation; it is not a technical dependency of M1 login |
+
+**E01 — proposed limited M0 exception, NOT APPROVED:** if required storage source access remains unavailable, ask the human reviewer to explicitly approve deferring only the outstanding storage documentation/network evidence and the complete Garage/SeaweedFS comparison until before M5a (or any earlier storage use), recording the exact missing sources, reason, owner (engineering/operator; person to be assigned), residual risk and approval reference. SPEC §2 requires M0 network verification and §3 requires a sourced storage comparison; E01 is an explicit proposed exception to that timing, not a claim of compliance or an automatic waiver. No storage product is selected, no requirement is deleted and OPS-008 remains open. Essential M1 package/API, authentication/advisory and Docker prerequisites are excluded from E01. If missing access is restored, collect evidence instead of applying an unnecessary exception. If E01 is not expressly approved and M0 source verification remains incomplete, M1 stays blocked even though storage is technically a later dependency. Approval must be recorded as a documented SPEC exception/revision with the acceptance impact, per SPEC's change contract; ordinary PR approval alone must not be interpreted as approving E01.
+
+The independent documentation review and this correction request approve neither E01 nor M1. No exception has been applied.
 
 ## Version and dependency plan
 
@@ -120,19 +139,26 @@ Measure ClamAV idle/scan/reload peak RAM, signature/temp disk, timeout, signatur
 | M6 | Unique paginated inquiry, moderation per-read audit and transactional deal state/history | Own checks and commit; then continue unless blocker |
 | M7 | Distributed limits, privacy/retention, backups/restore, monitoring/incident response, regression and deployment evidence | Separate explicit PUBLIC-RELEASE gate |
 
-All acceptance tests are NOT WRITTEN. No application red/green evidence exists at M0. Later audits must include the complete lockfile/dependency tree; the advisory endpoint probe is not a substitute. Founder interviews run separately alongside M1, with real participants and no invented findings.
+All 99 acceptance requirements remain NOT WRITTEN: 97 have planned automated verification (SEC-025 also requires human evidence), and OPS-016/OPS-019 are human-only evidence requirements. No application red/green evidence exists at M0. Later audits must include the complete lockfile/dependency tree; the advisory endpoint probe is not a substitute. Founder interviews run separately alongside M1, with real participants and no invented findings.
 
 ## Decision and conflict log
 
 - D01: User authorized M0 only. Create planning documents, not M1 configuration/application files. No environment draft edits or publication.
-- D02: Essential Garage source and version-matched API/security review are incomplete. SPEC §2 requires STOP when essential checks cannot be performed. This commit is a reviewable blocked planning package, not a claim that M0 prerequisites passed. Request domain access through supported environment settings; do not bypass policy.
+- D02 (OPEN): Distinguish M1 auth/tooling prerequisites from M5a storage work using the timing table above. Original Garage access verification and the full storage comparison are incomplete; current policy change alone does not close them. SPEC §2 M0 network verification remains binding. Resolve it with actual evidence or obtain explicit, recorded E01 approval; do not treat storage timing as an implied waiver. Version-specific essential M1 API/security checks remain required.
 - D03: Latest Prisma tag is a prerelease and outside advertised Better Auth Prisma compatibility. Propose matching stable 7.10.1 subject to actual compatibility validation.
-- D04: Magic-link/OAuth admin sign-ins are not protected by default plugin MFA. Require explicit supported session-bound challenge and per-method tests, or restrict admin locally. No silent weakening.
-- D05: NDA version default from SPEC §8 is proposed for review: old grants bind old accepted version until explicit supersession; re-acceptance then required. Counsel and M0/M4 reviewers must confirm exact reactivation semantics and whether renewed seller approval is needed.
+- D04 (OPEN — security/engineering + human review): General-user magic-link login is provisional. The administrator method is undecided: a separately verified credential/MFA flow versus an explicitly supported session-bound challenge for passwordless/OAuth. Default plugin MFA and allowPasswordless do not supply universal sign-in enforcement. Select permitted methods, enrollment/challenge APIs, session-bound server evidence, fresh/recovered session handling and recovery procedure from release-matched authoritative sources; test first-factor-only denial for every permitted method and every admin read/action. Do not invent custom APIs or silently permit alternate methods. Resolve before enabling any admin flow; if unsupported, stop and keep admins isolated local-only. This correction selects no method and grants no M1 authorization.
+- D05 (OPEN — product/security + qualified counsel + human M0/M4 review): Preserve SPEC §8 default: ordinary new NDA publication affects new requests; an existing grant stays bound to its approved accepted version until explicit supersession, which blocks dependent grants. Decide the required replacement version, whether re-acceptance alone can reactivate an otherwise valid original seller grant or renewed seller approval is required, and how the updated binding and audit evidence are recorded. No automatic reactivation is selected. Re-acceptance must never revive an expired/revoked grant, expand its scope or bypass current buyer/seller/listing checks. Record the policy and counsel sign-off before M4 implementation, then test both ordinary-publication and supersession/reactivation paths plus concurrency. This is unresolved policy, not implemented behavior or a waiver of SEC-031 through SEC-034.
 - D06: Role-based current-request authorization conflicts with caching convenience; disable cookie/privilege caches. Define revocation linearization at committed DB state; streaming cannot recall prior bytes.
 - D07: Privacy deletion may conflict with NDA/audit retention and possible DPDP Rule 8(3). No automatic evidence deletion before authoritative legal review.
 - D08: Scanner freshness threshold, file limits, contact warning/block policy, precise deal transition permissions, admin recovery operator procedure, production email/storage/runtime and recovery objectives are unresolved. Decide before respective milestone; keep prerelease private.
 - D09: M0 has no manifest/test runner: lint/typecheck/build/full dependency audit are NOT APPLICABLE at this stage, not passed. All integration tests remain NOT WRITTEN. Documentation checks cannot establish security correctness.
+
+## Evidence ownership and per-milestone verification
+
+- SEC-013: inventory all M1 auth mutation routes and test CSRF plus Origin/Fetch Metadata, including custom handlers and nonmutating GET behavior. Each later milestone adds its own new mutation routes and negative tests before exiting that milestone; M7 regression is additional coverage, not a deferral.
+- SEC-025: automated leakage/filter tests must be accompanied by a human review record (`docs/reviews/M3-TEASER-REVIEW.md`, planned) with concrete fictional examples of small-town/specialty/revenue combinations, reviewer/date, before/after generalization or suppression, rationale and residual risks. Examples are future review inputs, not evidence of a review already conducted. No automated test or checklist proves anonymity.
+- OPS-016: the planned legal evidence register identifies authenticated authoritative Gazette/MeitY sources, exact provisions/versions and applicability, unresolved questions, decisions and dated qualified counsel sign-off. Before implementing deletion, counsel must resolve retention versus erasure and NDA/audit evidence; M7 release still requires applicable legal closure. Automated tests may later check that code follows the approved policy, but cannot provide legal verification or replace counsel.
+- OPS-019: founder-led commercial validation starts alongside M1. Track at least five real eligible owner interviews in a separate commercial register with date, appropriately protected participant/evidence reference, eligibility, actual responses on all required topics, founder synthesis and limitations. Store identifying/raw material securely with consent as appropriate; do not commit personal/confidential interview material. The engineering matrix references the commercial record, not an executable integration test. Interviews are neither conducted nor fabricated here; M7 tracking does not postpone the alongside-M1 timing or turn market validation into a software test.
 
 ## Documentation validation and review evidence
 
@@ -170,7 +196,15 @@ for row in rows:
     assert cols[0] == f'{prefix}-{counts[prefix]:03}'
     assert '(planned)' in cols[4] and '(planned)' in cols[5]
     assert '::' in cols[5]
-    assert cols[6:] == ['NOT WRITTEN', 'None; not executed', 'PENDING']
+    evidence = {
+        'OPS-016': 'None; not collected',
+        'OPS-019': 'None; not collected',
+        'SEC-025': 'None; tests not executed; human review not collected',
+    }.get(cols[0], 'None; not executed')
+    assert cols[6:] == ['NOT WRITTEN', evidence, 'PENDING']
+    if cols[0] in {'OPS-016', 'OPS-019'}:
+        assert 'tests/integration/' not in cols[5]
+        assert 'no executable test' in cols[5]
 assert counts == {'SEC': 58, 'FUNC': 22, 'OPS': 19}
 for line in Path('.env.example').read_text().splitlines():
     if line and not line.startswith('#'):
@@ -182,4 +216,10 @@ print('PASS: seven files, local links, whitespace, env template, 99 IDs and row 
 print(dict(counts))
 ```
 
-Application tests: 0 executed; 99 requirement tests NOT WRITTEN, not passed or skipped. Lint/typecheck/build/full dependency-tree audit cannot execute because there is no application or manifest/lockfile; these are unrun, not successful. npm advisory-source access alone is not an audit. No security red/green output or real database/scanner/download evidence is claimed.
+Application tests: 0 executed; all 99 acceptance requirements remain NOT WRITTEN, not passed or skipped. OPS-016 and OPS-019 require human evidence rather than executable tests; SEC-025 additionally requires concrete human-review evidence. Lint/typecheck/build/full dependency-tree audit cannot execute because there is no application or manifest/lockfile; these are unrun, not successful. npm advisory-source access alone is not an audit. No security red/green output or real database/scanner/download evidence is claimed.
+
+### Targeted M0 correction validation
+
+Run the updated embedded Python checker from the checkout, plus `git diff --check` and `git diff --exit-code 60763bf0c804a19e6974aea56e12d9f7f5f803bd -- docs/SPEC.md`. Compare all matrix IDs against that baseline and require the same ordered 99 IDs; require untouched rows to match exactly except SEC-013, SEC-025, OPS-016 and OPS-019. Check that the correction diff contains only PLAN, ACCEPTANCE and RISKS. The correction adds no application tests, legal sign-off, interview evidence or approved exception. Commit and PR results are reported in chat after these checks.
+
+Correction results: updated embedded checker PASS (SEC 58, FUNC 22, OPS 19); baseline ordered-ID and unchanged-row comparison PASS (only SEC-013, SEC-025, OPS-016, OPS-019 changed); authorized three-file scope check PASS; `git diff --check` and unchanged-SPEC comparison both exit 0. No application or integration tests executed.
