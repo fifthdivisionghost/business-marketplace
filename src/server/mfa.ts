@@ -62,8 +62,10 @@ export async function verifyFactor(
 
   const digest = method === "totp" ? createHmac("sha256", process.env.BETTER_AUTH_SECRET!)
     .update(userId).update(":").update(code).digest("hex") : null;
-  const repeated = digest && budget?.lastTotpDigest === digest && budget.lastTotpAt
-    && now.getTime() - budget.lastTotpAt.getTime() < replayWindowMs;
+  if (digest) await tx.consumedTotp.deleteMany({ where: { expiresAt: { lte: now } } });
+  const repeated = digest && await tx.consumedTotp.findUnique({
+    where: { userId_digest: { userId, digest } },
+  });
   if (repeated) {
     await audit(tx, "MFA_REJECTED", userId);
     return failure(401);
@@ -77,30 +79,33 @@ export async function verifyFactor(
     return failure(401);
   }
 
-  const cookies = authCookies(response);
-  let proofSessionId = session.id;
-  if (cookies.length) {
-    // Enrollment can rotate the cookie. The response body still names the old session.
-    const rotated = await currentSession(tx, auth, new Headers({ cookie: cookies[0].split(";")[0] }));
-    if (!rotated || rotated.user.id !== userId || !rotated.user.twoFactorEnabled) {
-      throw new Error("Invalid enrollment session rotation.");
-    }
-    proofSessionId = rotated.id;
-  } else if (!session.user.twoFactorEnabled) {
-    throw new Error("Missing enrollment session rotation.");
+  let cookies = authCookies(response);
+  if (!cookies.length && session.user.twoFactorEnabled) {
+    const replacement = await auth.api.rotateMfaSession({ headers, asResponse: true });
+    if (!replacement.ok) throw new Error("MFA session rotation failed.");
+    cookies = authCookies(replacement);
   }
-
-  await tx.mfaProof.upsert({
-    where: { sessionId: proofSessionId },
-    create: { sessionId: proofSessionId, method },
-    update: { method, checkedAt: now },
-  });
-  await tx.mfaBudget.update({
-    where: { userId },
-    data: { attempts: 0, ...(digest ? { lastTotpDigest: digest, lastTotpAt: now } : {}) },
-  });
+  // Enrollment already rotates inside Better Auth. Validate either replacement
+  // through the normal signed cookie and database lookup before granting proof.
+  const replacement = cookies[0] && await currentSession(tx, auth, new Headers({
+    cookie: cookies[0].split(";")[0],
+  }));
+  if (!replacement || replacement.id === session.id || replacement.user.id !== userId
+    || !replacement.user.twoFactorEnabled || await tx.session.findUnique({ where: { id: session.id } })) {
+    throw new Error("MFA did not replace the original session.");
+  }
+  await tx.mfaProof.create({ data: { sessionId: replacement.id, method, checkedAt: now } });
+  if (digest) {
+    // Better Auth 1.7.18 verifies a 30-second TOTP with one adjacent step
+    // on either side. Retain every accepted digest for the full 90 seconds.
+    await tx.consumedTotp.create({
+      data: { userId, digest, expiresAt: new Date(Date.now() + replayWindowMs) },
+    });
+  }
+  await tx.mfaBudget.update({ where: { userId }, data: { attempts: 0 } });
   if (method === "backup") {
-    await tx.session.deleteMany({ where: { userId, id: { not: proofSessionId } } });
+    await tx.session.deleteMany({ where: { userId, id: { not: replacement.id } } });
+    await tx.signInIntent.deleteMany({ where: { email: session.user.email } });
   }
   await audit(tx, method === "backup" ? "MFA_RECOVERED" : "MFA_VERIFIED", userId);
   return json({ ok: true }, 200, cookies);

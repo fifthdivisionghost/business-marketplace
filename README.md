@@ -18,7 +18,7 @@ npm run db:seed
 npm run dev
 ```
 
-Open `http://127.0.0.1:3000` and request a link for a fictional `example.test` address. Open the local Mailpit inbox at `http://127.0.0.1:18025`, follow the link and click **Confirm sign-in**. The confirmation page sends the URL fragment to the server only in that POST. The mailbox capture and database ports bind to loopback. Use `docker compose --env-file .env.operator down` to stop the services and retain local database data.
+Open `http://127.0.0.1:3000` and request a link for a fictional `example.test` address. Open the local Mailpit inbox at `http://127.0.0.1:18025`, open the link in the browser that requested it and click **Confirm sign-in**. Sign out before confirming a link for a different account. The confirmation page sends the URL fragment to the server only in that POST. The mailbox capture and database ports bind to loopback. Use `docker compose --env-file .env.operator down` to stop the services and retain local database data.
 
 ## Local administrator enrollment and recovery
 

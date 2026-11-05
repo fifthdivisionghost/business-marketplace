@@ -21,6 +21,7 @@ model User {
   roles            UserRole[]
   enrollment       AdminEnrollment?
   mfaBudget        MfaBudget?
+  consumedTotps    ConsumedTotp[]
   sessions         Session[]
   accounts         Account[]
   twoFactor        TwoFactor?
@@ -111,8 +112,6 @@ model MfaBudget {
   userId         String    @id
   attempts       Int
   resetsAt       DateTime
-  lastTotpDigest String?
-  lastTotpAt     DateTime?
   user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
@@ -131,4 +130,24 @@ model AuditEvent {
   createdAt DateTime @default(now())
 
   @@index([subjectId, createdAt])
+}
+
+model ConsumedTotp {
+  userId    String
+  digest    String
+  expiresAt DateTime
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, digest])
+  @@index([expiresAt])
+}
+
+model SignInIntent {
+  tokenDigest   String   @id
+  browserDigest String
+  email         String
+  expiresAt     DateTime
+
+  @@index([email])
+  @@index([expiresAt])
 }

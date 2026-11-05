@@ -69,10 +69,13 @@ function sessionCookie(response: Response) {
 
 const address = () => `fictional-${randomUUID()}@example.test`;
 
-async function requestLink(email: string) {
+async function requestLink(email: string, browser?: (email: string) => Promise<number>) {
   const prior = await fetch(`${mail}/api/v1/messages`).then((r) => r.json() as Promise<MailSummary>);
   const seen = new Set(prior.messages?.map((message) => message.ID));
-  expect((await post("request-link", { email })).status).toBe(200);
+  const response = browser ? null : await post("request-link", { email });
+  expect(browser ? await browser(email) : response?.status).toBe(200);
+  const intent = response?.headers.getSetCookie().find((value) => value.includes("marketplace.intent="))?.split(";")[0];
+  if (intent) secrets.push(intent.slice(intent.indexOf("=") + 1));
   const message = await waitFor(async () => {
     const result = await fetch(`${mail}/api/v1/messages`).then((r) => r.json() as Promise<MailSummary>);
     return result.messages?.find((item) => !seen.has(item.ID) && item.To.some((to) => to.Address === email));
@@ -84,12 +87,12 @@ async function requestLink(email: string) {
   const token = new URLSearchParams(link.hash.slice(1)).get("token");
   if (!token) throw new Error("Mailpit link is missing the fragment token");
   secrets.push(token);
-  return { link, token };
+  return { link, token, intent };
 }
 
 async function login(email = address()): Promise<Account> {
-  const { token } = await requestLink(email);
-  const response = await post("verify-link", { token });
+  const { token, intent } = await requestLink(email);
+  const response = await post("verify-link", { token }, intent);
   expect(response.status).toBe(200);
   const cookie = sessionCookie(response);
   const user = await db.user.findUniqueOrThrow({ where: { email } });
@@ -204,6 +207,7 @@ describe("real HTTP / PostgreSQL / Mailpit", () => {
     expect((await post("enable-seller", { role: "ADMIN" }, user.cookie)).status).toBe(400);
     expect((await get("admin", user.cookie)).status).toBe(403);
     expect((await post("bootstrap", { email }, user.cookie)).status).toBe(404);
+    expect((await post("marketplace/rotate-mfa-session", {}, user.cookie)).status).toBe(404);
     expect((await post("sign-in/social", { provider: "google" }, user.cookie)).status).toBe(404);
     expect((await post("sign-in/email", { email }, user.cookie)).status).toBe(404);
     expect((await post("two-factor/disable", {}, user.cookie)).status).toBe(404);
@@ -244,12 +248,12 @@ describe("real HTTP / PostgreSQL / Mailpit", () => {
       expect((await get(action, user.cookie)).status, action).toBe(405);
     }
     const email = address();
-    const { link, token } = await requestLink(email);
+    const { link, token, intent } = await requestLink(email);
     expect((await fetch(link)).status).toBe(200);
     expect(await db.user.findUnique({ where: { email } })).toBeNull();
     expect((await get(`verify-link?token=${token}`)).status).toBe(405);
-    expect((await post("verify-link", { token })).status).toBe(200);
-    expect((await post("verify-link", { token })).status).toBe(401);
+    expect((await post("verify-link", { token }, intent)).status).toBe(200);
+    expect((await post("verify-link", { token }, intent)).status).toBe(401);
   });
 
   test("signout-all and single signout revoke persisted sessions", async () => {
@@ -265,14 +269,77 @@ describe("real HTTP / PostgreSQL / Mailpit", () => {
     expect(await db.session.count({ where: { userId: first.id } })).toBe(0);
   });
 
+  test("global sign-out invalidates pre-issued sign-in intents", async () => {
+    const user = await login();
+    const pending = await requestLink(user.email);
+    expect((await post("sign-out-all", {}, user.cookie)).status).toBe(200);
+    expect((await post("verify-link", { token: pending.token }, pending.intent)).status).toBe(401);
+    expect(await db.session.count({ where: { userId: user.id } })).toBe(0);
+
+    const again = await login(user.email);
+    const competing = await requestLink(user.email);
+    const [out, redemption] = await Promise.all([
+      post("sign-out-all", {}, again.cookie),
+      post("verify-link", { token: competing.token }, competing.intent),
+    ]);
+    expect(out.status).toBe(200);
+    expect([200, 401]).toContain(redemption.status);
+    if (redemption.ok) expect((await get("session", sessionCookie(redemption))).status).toBe(401);
+    expect((await post("verify-link", { token: competing.token }, competing.intent)).status).toBe(401);
+    expect(await db.session.count({ where: { userId: user.id } })).toBe(0);
+  });
+
+  test("foreign browser cannot redeem a link or switch its existing account", async () => {
+    const browser = await chromium.launch();
+    try {
+      const a = await browser.newContext();
+      const b = await browser.newContext();
+      const request = (context: typeof a) => (email: string) => context.request.post(`${origin}/api/auth/request-link`, {
+        headers: validHeaders, data: { email },
+      }).then((r) => r.status());
+      const victimEmail = address();
+      const ownLink = await requestLink(victimEmail, request(b));
+      expect((await b.request.post(`${origin}/api/auth/verify-link`, {
+        headers: validHeaders, data: { token: ownLink.token },
+      })).status()).toBe(200);
+      const victim = await db.user.findUniqueOrThrow({ where: { email: victimEmail } });
+      const intended = await requestLink(address(), request(a));
+      const redeem = (context: typeof a) => context.request.post(`${origin}/api/auth/verify-link`, {
+        headers: validHeaders, data: { token: intended.token },
+      });
+      expect((await redeem(b)).status()).toBe(401);
+      expect((await b.request.get(`${origin}/api/auth/session`).then((r) => r.json())).id).toBe(victim.id);
+      const unrelated = await requestLink(address(), request(b));
+      const switchAttempt = await b.request.post(`${origin}/api/auth/verify-link`, {
+        headers: validHeaders, data: { token: unrelated.token },
+      });
+      expect(switchAttempt.status()).toBe(409);
+      expect((await b.request.get(`${origin}/api/auth/session`).then((r) => r.json())).id).toBe(victim.id);
+      const concurrent = await Promise.all([redeem(a), redeem(a)]);
+      expect(concurrent.map((r) => r.status()).sort()).toEqual([200, 401]);
+      expect((await redeem(a)).status()).toBe(401);
+    } finally {
+      await browser.close();
+    }
+  }, 20_000);
+
   test("supported-login, cookie-and-csp in a real browser", async () => {
     const email = address();
-    const { link } = await requestLink(email);
-    expect(link.pathname).toBe("/confirm");
-    expect(link.search).toBe("");
     const browser = await chromium.launch();
     try {
       const page = await browser.newPage();
+      const { link } = await requestLink(email, (value) => page.request.post(`${origin}/api/auth/request-link`, {
+        headers: validHeaders, data: { email: value },
+      }).then((r) => r.status()));
+      expect(link.pathname).toBe("/confirm");
+      expect(link.search).toBe("");
+      const binding = (await page.context().cookies()).find((cookie) => cookie.name.endsWith("marketplace.intent"));
+      expect(binding?.httpOnly).toBe(true);
+      expect(binding?.sameSite).toBe("Lax");
+      if (production) {
+        expect(binding?.name).toBe("__Host-marketplace.intent");
+        expect(binding?.secure).toBe(true);
+      }
       const initial = await page.goto(link.toString());
       const csp = initial?.headers()["content-security-policy"];
       expect(csp).toMatch(/script-src 'self' 'nonce-[^']+'/);
@@ -320,7 +387,9 @@ describe("real HTTP / PostgreSQL / Mailpit", () => {
     expect((await post("mfa-recover", { code: enrollment.backupCodes[0] }, second.cookie)).status).toBe(403);
     const secret = new URL(enrollment.totpURI).searchParams.get("secret");
     if (!secret) throw new Error("Missing enrollment secret");
-    const code = await createOTP(base32.decode(secret)).totp();
+    const otp = createOTP(base32.decode(secret));
+    const counter = Math.floor(Date.now() / 30_000);
+    const code = await otp.hotp(counter);
     const result = await post("mfa-verify", { code }, admin.cookie);
     expect(result.status).toBe(200);
     const verified = sessionCookie(result);
@@ -339,27 +408,52 @@ describe("real HTTP / PostgreSQL / Mailpit", () => {
     expect((await post("mfa-enroll", { ticket }, second.cookie)).status).toBe(403);
     expect((await post("mfa-verify", { code }, second.cookie)).status).toBe(401);
 
+    const alternate = await otp.hotp(counter + 1);
+    expect(alternate).not.toBe(code);
+    const totpClients = [second, await login(admin.email)];
+    const attempts = await Promise.all(totpClients.map((account) =>
+      post("mfa-verify", { code: alternate }, account.cookie)));
+    expect(attempts.map((r) => r.status).sort()).toEqual([200, 401]);
+    const winnerIndex = attempts.findIndex((r) => r.ok);
+    const stepped = attempts[winnerIndex];
+    const originalTotpCookie = totpClients[winnerIndex].cookie;
+    expect(await Promise.all([get("admin", originalTotpCookie), get("session", originalTotpCookie)].map(async (r) => (await r).status))).toEqual([401, 401]);
+    expect((await post("admin-revoke", { userId: admin.id }, originalTotpCookie)).status).toBe(401);
+    const totpReplacement = sessionCookie(stepped);
+    expect(totpReplacement).not.toBe(originalTotpCookie);
+    expect((await get("admin", totpReplacement)).status).toBe(200);
+    const replayClient = await login(admin.email);
+    expect((await post("mfa-verify", { code }, replayClient.cookie)).status, "A remains used after B").toBe(401);
+
     const target = await login();
     await post("enable-seller", {}, target.cookie);
     expect((await post("admin-remove-seller", { userId: target.id }, verified)).status).toBe(200);
     expect((await get("seller", target.cookie)).status).toBe(403);
     expect((await post("enable-seller", {}, target.cookie)).status).toBe(403);
+    const revokeLink = await requestLink(target.email);
     expect((await post("admin-revoke", { userId: target.id }, verified)).status).toBe(200);
+    expect((await post("verify-link", { token: revokeLink.token }, revokeLink.intent)).status, "pre-revocation link").toBe(401);
     expect((await get("session", target.cookie)).status).toBe(401);
     const targetAgain = await login(target.email);
+    const preSuspension = await requestLink(target.email);
     expect((await post("admin-suspend", { userId: target.id }, verified)).status).toBe(200);
+    expect((await post("verify-link", { token: preSuspension.token }, preSuspension.intent)).status).toBe(401);
     expect((await get("session", targetAgain.cookie)).status).toBe(401);
     const suspendedLink = await requestLink(target.email);
-    expect((await post("verify-link", { token: suspendedLink.token })).status).toBe(401);
+    expect((await post("verify-link", { token: suspendedLink.token }, suspendedLink.intent)).status).toBe(401);
     expect(await db.session.count({ where: { userId: target.id } })).toBe(0);
 
-    const fourth = await login(admin.email);
-    const recovery = await Promise.all([second, fourth].map((account) =>
+    const recoveryClients = [await login(admin.email), await login(admin.email)];
+    const recovery = await Promise.all(recoveryClients.map((account) =>
       post("mfa-recover", { code: enrollment.backupCodes[0] }, account.cookie)));
     const winner = recovery.findIndex((response) => response.status === 200);
     expect(winner).toBeGreaterThanOrEqual(0);
     expect(recovery.map((response) => response.status).sort()).toEqual([200, 401]);
-    const recoveredCookie = [second, fourth][winner].cookie;
+    const original = recoveryClients[winner].cookie;
+    expect((await get("admin", original)).status, "recovery invalidated original cookie").toBe(401);
+    expect((await post("admin-revoke", { userId: admin.id }, original)).status).toBe(401);
+    const recoveredCookie = sessionCookie(recovery[winner]);
+    expect(recoveredCookie).not.toBe(original);
     expect((await get("admin", recoveredCookie)).status).toBe(200);
     expect((await get("admin", verified)).status).toBe(401);
     const fresh = await login(admin.email);

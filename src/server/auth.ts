@@ -1,5 +1,7 @@
 import { prismaAdapter } from "@better-auth/prisma-adapter";
-import { betterAuth } from "better-auth";
+import { APIError, betterAuth } from "better-auth";
+import { createAuthEndpoint, sessionMiddleware } from "better-auth/api";
+import { setSessionCookie } from "better-auth/cookies";
 import { magicLink, twoFactor } from "better-auth/plugins";
 import nodemailer from "nodemailer";
 import type { Prisma } from "../generated/prisma/client.ts";
@@ -26,7 +28,7 @@ export function adminEnabled() {
   return process.env.APP_LOCAL_ADMIN === "true" && isLoopback(authOrigin());
 }
 
-async function sendLink(email: string, token: string) {
+export async function sendLink(email: string, token: string) {
   const origin = authOrigin();
   if (!isLoopback(origin)) throw new Error("External auth email is unavailable.");
   const host = process.env.SMTP_HOST ?? "127.0.0.1";
@@ -47,7 +49,22 @@ async function sendLink(email: string, token: string) {
   });
 }
 
-export function makeAuth(client: Prisma.TransactionClient) {
+// Only called by the application's MFA service after a factor succeeds.
+const rotateMfaSession = createAuthEndpoint("/marketplace/rotate-mfa-session", {
+  method: "POST",
+  use: [sessionMiddleware],
+  metadata: { SERVER_ONLY: true },
+}, async (ctx) => {
+  const { user, session: old } = ctx.context.session;
+  const replacement = await ctx.context.internalAdapter.createSession(user.id);
+  if (!replacement) throw APIError.fromStatus("INTERNAL_SERVER_ERROR");
+  await ctx.context.internalAdapter.deleteSession(old.token);
+  await setSessionCookie(ctx, { user, session: replacement });
+  return ctx.json({ ok: true });
+});
+
+export const magicLinkLifetime = 300;
+export function makeAuth(client: Prisma.TransactionClient, issueToken?: string) {
   const origin = authOrigin();
   const secret = process.env.BETTER_AUTH_SECRET;
   if (!secret || secret.length < 32) throw new Error("A high-entropy BETTER_AUTH_SECRET is required.");
@@ -75,7 +92,17 @@ export function makeAuth(client: Prisma.TransactionClient) {
     logger: { disabled: true },
     telemetry: { enabled: false },
     plugins: [
-      magicLink({ expiresIn: 300, storeToken: "hashed", sendMagicLink: ({ email, token }) => sendLink(email, token) }),
+      magicLink({
+        expiresIn: magicLinkLifetime,
+        storeToken: "hashed",
+        generateToken: () => {
+          if (!issueToken) throw new Error("Magic-link issuance requires an application intent.");
+          return issueToken;
+        },
+        // The route sends mail after the intent and verification row commit.
+        sendMagicLink: async () => {},
+      }),
+      { id: "marketplace-mfa-session", endpoints: { rotateMfaSession } },
       twoFactor({ allowPasswordless: true, backupCodeOptions: { storeBackupCodes: "encrypted" } }),
     ],
   });

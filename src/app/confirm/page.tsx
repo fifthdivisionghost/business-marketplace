@@ -22,8 +22,10 @@ export default function Confirm() {
         history.replaceState(null, "", location.pathname);
         setSignedIn(true);
         setStatus("Signed in");
+      } else if (response.status === 409) {
+        setStatus("Sign out of your current account before confirming a link for another account.");
       } else {
-        setStatus("Sign-in failed. Request a new link.");
+        setStatus("Sign-in failed. Request a new link in this browser.");
       }
     } catch {
       setStatus("The sign-in service is unavailable.");

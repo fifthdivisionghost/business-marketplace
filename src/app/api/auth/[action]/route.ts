@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { auth, makeAuth } from "../../../../server/auth.ts";
 import { db } from "../../../../server/db.ts";
+import { requestSignIn, verifySignIn } from "../../../../server/sign-in.ts";
 import { enroll, verifyFactor } from "../../../../server/mfa.ts";
 import {
   allowedMutation, audit, authCookies, currentSession, failure, hasAdminProof,
@@ -58,29 +59,14 @@ export async function POST(request: Request, context: Context) {
     if (!parsed.success) return failure(400);
 
     if (action === "request-link" && "email" in parsed.data) {
-      await auth().api.signInMagicLink({ headers: request.headers, body: { email: parsed.data.email } });
-      return json({ ok: true });
+      return await requestSignIn(request.headers, parsed.data.email);
     }
 
     const input = parsed.data;
     return await writeAuth(async (tx) => {
       const instance = makeAuth(tx);
       if (action === "verify-link" && "token" in input) {
-        const response = await instance.api.magicLinkVerify({
-          query: { token: input.token },
-          headers: request.headers,
-          asResponse: true,
-        });
-        if (!response.ok) return failure(response.status >= 500 ? 503 : 401);
-        const { session: verified } = await response.json() as { session: { id: string; userId: string } };
-        const user = await tx.user.findUniqueOrThrow({
-          where: { id: verified.userId }, select: { id: true, suspendedAt: true },
-        });
-        if (user.suspendedAt) {
-          await tx.session.delete({ where: { id: verified.id } });
-          return failure(401);
-        }
-        return json({ ok: true }, 200, authCookies(response));
+        return verifySignIn(tx, instance, request.headers, input.token);
       }
 
       const session = await currentSession(tx, instance, request.headers);
@@ -89,6 +75,7 @@ export async function POST(request: Request, context: Context) {
       if (action === "sign-out" || action === "sign-out-all") {
         const response = await instance.api.signOut({ headers: request.headers, asResponse: true });
         await tx.session.deleteMany({ where: action === "sign-out-all" ? { userId } : { id: session.id } });
+        if (action === "sign-out-all") await tx.signInIntent.deleteMany({ where: { email: session.user.email } });
         await audit(tx, action === "sign-out-all" ? "SIGNED_OUT_ALL" : "SIGNED_OUT", userId);
         return json({ ok: true }, 200, authCookies(response));
       }
@@ -108,17 +95,19 @@ export async function POST(request: Request, context: Context) {
       if (!hasAdminProof(session)) return failure(403);
       if (!("userId" in input)) return failure(400);
       if (input.userId === userId) return failure(409);
-      const subject = await tx.user.findUnique({ where: { id: input.userId }, select: { id: true } });
+      const subject = await tx.user.findUnique({ where: { id: input.userId }, select: { id: true, email: true } });
       if (!subject) return failure(404);
 
       switch (action) {
         case "admin-suspend":
           await tx.user.update({ where: { id: subject.id }, data: { suspendedAt: new Date() } });
           await tx.session.deleteMany({ where: { userId: subject.id } });
+          await tx.signInIntent.deleteMany({ where: { email: subject.email } });
           await audit(tx, "USER_SUSPENDED", userId, subject.id);
           break;
         case "admin-revoke":
           await tx.session.deleteMany({ where: { userId: subject.id } });
+          await tx.signInIntent.deleteMany({ where: { email: subject.email } });
           await audit(tx, "SESSIONS_REVOKED", userId, subject.id);
           break;
         case "admin-remove-seller":

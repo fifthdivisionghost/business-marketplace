@@ -83,6 +83,7 @@ export async function currentSession(tx: Prisma.TransactionClient, auth: ServerA
       user: {
         select: {
           id: true,
+          email: true,
           suspendedAt: true,
           sellerBlockedAt: true,
           emailVerified: true,
