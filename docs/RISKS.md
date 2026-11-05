@@ -55,3 +55,9 @@ M1 is now explicitly authorized by the user's new instruction, but is **BLOCKED*
 R02/D04 remains OPEN. Release-matched documentation/source and installed declarations support a proposed magic-link + session-bound TOTP/recovery proof design; runtime/API/Prisma compatibility and every actual denial path remain unverified. Source inspection also found that existing-session MFA verification lacks the plugin's sign-in attempt budget: application DB-backed throttling would be mandatory. No secure production-ready architecture or impossible-API conclusion is claimed.
 
 R05 remains OPEN. Exploratory full-tree npm audit reported **10 moderate findings**, no high/critical, rooted in minimatch GHSA-g3hv-75wg-m249 and the ESLint/typescript-eslint development chain. No vulnerable version is declared safe; remediation and complete frozen-lockfile checks remain due. No exploratory package pins/lockfile or unverified authentication scaffold are part of the blocker commit. R01/R03/R06/R15/R19 remain unmitigated; acceptance statuses are unchanged. No M2 implementation exists.
+
+## macOS prerequisite recheck — 5 November 2026
+
+R04's Prisma checksum and generation blocker cleared on this Mac. The earlier cloud egress restriction was not changed. The Docker daemon is the current STOP blocker, so PostgreSQL migrations, auth email and real authentication checks remain unavailable. See the [local results](reviews/M1-PREREQUISITE-REVIEW.md#macos-prerequisite-recheck--5-november-2026).
+
+R05 remains open. The limited Prisma and Better Auth probe audited 175 packages with zero advisories and verified 175 registry signatures and 69 attestations. The temporary tree excludes the prior ESLint chain and does not resolve those findings. A complete audit against the project's eventual lockfile remains due. R02/D04 and R01/R03/R06/R15/R19 remain open pending real application and database evidence.

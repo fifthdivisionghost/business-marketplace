@@ -4,11 +4,11 @@ India-first proposed marketplace for operating businesses with indicative asking
 
 ## Current state
 
-M0 documentation for review; prerequisite verification is incomplete. M1 has NOT started. There is no application, package manifest, lockfile, Compose file, schema, migration, seed or test runner. No application or security test has run. Do not interpret this repository as a functional marketplace or verified-business directory.
+M0 is conditionally approved. M1 is authorized and blocked before application implementation. The macOS prerequisite probe verified Prisma 7.10.1 client generation. The Docker daemon was unavailable, so PostgreSQL and Mailpit integration and the administrator MFA design remain unverified. The branch contains planning documents and an infrastructure probe. See the [M1 prerequisite report](docs/reviews/M1-PREREQUISITE-REVIEW.md#macos-prerequisite-recheck--5-november-2026).
 
 ## Reproduce the current inspection
 
-From `/workspace/business-marketplace`:
+From the repository checkout:
 
 ```sh
 git status --short
@@ -22,10 +22,10 @@ git ls-remote origin HEAD
 git diff --check
 ```
 
-Docker/network checks may need the managed command runner's approved sandbox escalation. Preserve the injected proxy and CA trust. Never request or print GitHub tokens merely because token variables are absent. Current runtime evidence and blockers are in PLAN. There is intentionally no install/start command at M0.
+When Docker Desktop is installed on macOS but the CLI is absent from `PATH`, use `/Applications/Docker.app/Contents/Resources/bin/docker` and `/Applications/Docker.app/Contents/Resources/cli-plugins/docker-compose` for the version and daemon checks. Use the runtime's existing proxy and CA trust for network checks. The app install and start commands depend on the future M1 manifest and lockfile.
 
-## Future development, after approval
+## M1 resumption
 
-Use the existing isolated checkout. Resolve M0 prerequisites first; then verify and pin the toolchain and dependencies, create a lockfile and local PostgreSQL/Mailpit configuration, run migrations and fictional-only seeds, and execute real authentication integration tests. Install/start scripts must be documented and tested when those files exist. `.env.example` lists proposed variable names with blank secrets; it is not runnable configuration. Keep local credentials out of Git.
+Use the existing checkout. Restore access to the Docker daemon, then boot the private PostgreSQL and Mailpit services and verify the installed authentication APIs against PostgreSQL. Finalize D04 before implementing the affected admin flows. Pin the project toolchain and dependencies, commit the lockfile, and capture security tests' failing behavior before implementing each control. Document migrations, fictional-only seeds and engineering checks as they are verified. `.env.example` contains proposed variable names and blank secrets. Keep local credentials out of Git.
 
 No public beta until M1–M7 acceptance and legal/operational gates pass. No payments, escrow, lending, automated valuation, financial verification or legal ownership transfer are provided.

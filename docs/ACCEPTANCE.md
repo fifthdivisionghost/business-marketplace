@@ -6,6 +6,8 @@ IDs are permanent: append new IDs, never renumber/reuse; retain superseded requi
 
 Counts: SEC 58, FUNC 22, OPS 19; total 99. All NOT WRITTEN. OPS-016 and OPS-019 are human evidence requirements; SEC-025 requires both automated checks and documented human review. No human evidence or sign-off is supplied by this correction.
 
+M1 macOS prerequisite recheck verified isolated Prisma client generation and a limited candidate dependency audit. The Docker daemon was unavailable. All rows retain their existing status and review state. See the [prerequisite report](reviews/M1-PREREQUISITE-REVIEW.md#macos-prerequisite-recheck--5-november-2026).
+
 | ID | SPEC source | Milestone | Requirement | Implementation | Verification method and test/evidence file | Status | Evidence | Review |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | SEC-001 | §4–5 | M1 | Every protected read and mutation requires an active DB-backed server-revocable session; no JWT-only privilege authority. | `src/server/auth` (planned) | `tests/integration/auth.test.ts` :: `active-db-session` (planned) | NOT WRITTEN | None; not executed | PENDING |

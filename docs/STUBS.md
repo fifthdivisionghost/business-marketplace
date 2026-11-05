@@ -1,6 +1,6 @@
 # Unimplemented scope and boundaries
 
-M0 documentation only. **No application, integration, test or stub endpoint exists.** All acceptance tests are NOT WRITTEN. This list documents absent work; it does not simulate working behavior. M1 requires explicit approval and prerequisite resolution.
+M0 is conditionally approved and M1 is authorized. M1 remains blocked before implementation. **No application, integration test or stub endpoint exists.** All acceptance tests are NOT WRITTEN. See the [macOS prerequisite recheck](reviews/M1-PREREQUISITE-REVIEW.md#macos-prerequisite-recheck--5-november-2026).
 
 | Planned stage | Absent capability / future verification |
 | --- | --- |

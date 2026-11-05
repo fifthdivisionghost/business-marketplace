@@ -2,7 +2,9 @@
 
 Date: 5 November 2026 (Asia/Kolkata). Repository: `fifthdivisionghost/business-marketplace`. Reviewed main: `ebd2452e95d2f736a509cafe6b715233ec974949` (`docs: finalize M0 approval and prerequisites`). Branch: `feat/m1-auth-security`. M0 approval is recorded; the current user authorizes M1 only. M1 is incomplete and has not reached its acceptance gate. **M2 has not started.** This document is a prerequisite/blocker report, not an implementation security sign-off.
 
-## Blocking evidence and required next step
+## Managed Linux runner blocker (historical)
+
+The [macOS recheck](#macos-prerequisite-recheck--5-november-2026) supersedes the environment status below for the local checkout.
 
 Prisma 7.10.1 client generation failed before any security test could execute:
 
@@ -154,3 +156,46 @@ R04 blocks verified toolchain operation. R02/D04, R01/R03 (next-request rejectio
 After supported network recovery, re-check latest main and stable releases/advisories, perform checksum-verified Prisma generation, pin an accepted dependency set and run a clean frozen install. Finalize D04 against installed behavior before affected authentication implementation. Write security tests first against meaningful real HTTP/PostgreSQL boundaries; capture actual denied-behavior failures before adding the corresponding controls. Execute migrations, real mail auth, unchanged-cookie suspension/revocation/role-removal and all per-method MFA/recovery tests, lint, strict typecheck, production build and full audit. Update matrix statuses only with executed evidence, then present the full M1 STOP-gate review package. Do not proceed to M2.
 
 Blocker-package validation: `git diff --check` exited 0. An executed Python checker confirmed baseline byte equality for AGENTS/SPEC/ACCEPTANCE/STUBS/README/environment-template, 99 unique unchanged IDs/statuses (58/22/19), valid report links, parseable evidence JSON and documentation-only scope. These checks do not satisfy any application security requirement. Commit and draft PR identifiers are reported in the accompanying handoff.
+
+## macOS prerequisite recheck — 5 November 2026
+
+Local Apple Silicon checkout on `feat/m1-auth-security`, clean at baseline `a7683abc0ec51d817a06b66071450f72c20d2493`. `git diff --name-status origin/main...HEAD` showed six documentation/evidence files and no committed application scaffold or lockfile. The historical ignored scaffold was absent locally. `gh pr view 3 --repo fifthdivisionghost/business-marketplace --json url,state,isDraft,headRefName,headRefOid,baseRefName` confirmed an open draft against `main` at that baseline.
+
+| Check | Observed result |
+| --- | --- |
+| `uname -sm`, `node --version`, `npm --version` | Darwin arm64, v26.8.1, 11.19.0 |
+| Official npm registry metadata over TLS | Prisma CLI `latest` is 8.0.0-rc.30. The matching 7.10.1 CLI, client and PostgreSQL adapter were selected for the probe. Better Auth and its Prisma adapter both returned 1.7.18 and declare Prisma 7 support. Next 16.4.5, React 19.3.1 and TypeScript 7.0.2 were metadata-only observations. |
+| `curl -fsSL` against the official schema-engine checksum URLs | Both `darwin-arm64` and the previously blocked `debian-openssl-3.0.x` checksums were reachable from macOS. The macOS archive streamed to `shasum -a 256` matched the published `d7e50db1fa19f659dc95050e0e5b23bd3699c5db2f33bd0c43cb3e9bf7df3dc6`. This check did not rerun generation in the cloud runner. |
+| `npm install` and `npm ci` against the official registry with a fresh probe cache and `--no-audit` | Both exited 0 with 175 packages. npm warned that the Prisma preinstall and Prisma engines postinstall hooks lacked explicit `allowScripts` entries. The explicit CLI checks below completed. |
+| `npm ls --depth=0` | Exact probe pins: `prisma`, `@prisma/client` and `@prisma/adapter-pg` at 7.10.1, `better-auth` and `@better-auth/prisma-adapter` at 1.7.18. |
+| `./node_modules/.bin/prisma version`, `./node_modules/.bin/prisma generate`, `./node_modules/.bin/prisma validate` | Exit 0. Reported Darwin arm64 engine `d1b3f377ca835d73fd50954a5e22128b9ebdd6b8`, `Generated Prisma Client (7.10.1)` and valid schema. No DB connection or migration. |
+| `npm audit --json`, `npm audit signatures` against the official registry | Both exited 0. Zero audit findings in the temporary tree, 175 verified registry signatures and 69 verified attestations. The previous ESLint audit findings remain open because that chain was outside the probe. |
+| `/Applications/Docker.app/Contents/Resources/bin/docker --version`, `/Applications/Docker.app/Contents/Resources/cli-plugins/docker-compose version` | Docker 29.9.2 and Compose v5.6.1. Both binaries are bundled with Docker Desktop and absent from the shell's default `PATH`. |
+| Bundled `docker context ls` and `docker info --format '{{.ServerVersion}}'` | Only default context. Daemon check failed with `dial unix /var/run/docker.sock: connect: no such file or directory`. The per-user Docker socket was also absent. Automatic review rejected `open -a Docker`, citing system side effects and interpreting the M0-only wording in AGENTS.md as restricting work to read-only prerequisite checks. The launch did not execute. |
+| `/usr/bin/nc -z -w 2 127.0.0.1 5432`, `pg_isready` | Loopback port probe exited 1 and `pg_isready` was unavailable. |
+| `POSTGRES_PASSWORD=nonsecret-probe /Applications/Docker.app/Contents/Resources/cli-plugins/docker-compose -f docs/reviews/evidence/M1-prerequisite.compose.yaml config --quiet` | Exit 0. Compose parsed the checked-in probe definition. Service startup, migrations and mail delivery were blocked. |
+
+Reproduce the Prisma probe outside the checkout using an empty temporary directory. Create a private `package.json` with the five exact dependencies above. Add a `prisma/schema.prisma` with the `prisma-client` generator (`output = "../generated/prisma"`), a `postgresql` datasource named `db`, and a `Probe` model with `id Int @id`. Point `prisma.config.ts` at the schema using `defineConfig` from `prisma/config` and the placeholder URL `postgresql://placeholder:placeholder@127.0.0.1:5432/placeholder`. The install and verification sequence used the official registry and a fresh directory-local cache:
+
+```sh
+npm --registry=https://registry.npmjs.org/ install --cache ./npm-cache --no-audit
+npm --registry=https://registry.npmjs.org/ ci --cache ./npm-cache --no-audit
+npm ls --depth=0
+./node_modules/.bin/prisma version
+./node_modules/.bin/prisma generate
+./node_modules/.bin/prisma validate
+npm --registry=https://registry.npmjs.org/ audit --cache ./npm-cache --json
+npm --registry=https://registry.npmjs.org/ audit signatures --cache ./npm-cache
+```
+
+`npm config get strict-ssl` returned `true`. No TLS, checksum, mirror or Prisma engine path override was set. The probe created its own lockfile and generated client outside the checkout. The official [macOS checksum](https://binaries.prisma.sh/all_commits/d1b3f377ca835d73fd50954a5e22128b9ebdd6b8/darwin-arm64/schema-engine.gz.sha256) and [prior Linux checksum](https://binaries.prisma.sh/all_commits/d1b3f377ca835d73fd50954a5e22128b9ebdd6b8/debian-openssl-3.0.x/schema-engine.gz.sha256) are tied to the same engine commit.
+
+### D04 and engineering evidence
+
+Release-matched source and documentation at `v1.7.18` were reachable for [sessions](https://raw.githubusercontent.com/better-auth/better-auth/v1.7.18/docs/content/docs/concepts/session-management.mdx), [Prisma](https://raw.githubusercontent.com/better-auth/better-auth/v1.7.18/docs/content/docs/adapters/prisma.mdx), [magic links](https://raw.githubusercontent.com/better-auth/better-auth/v1.7.18/docs/content/docs/plugins/magic-link.mdx) and [2FA](https://raw.githubusercontent.com/better-auth/better-auth/v1.7.18/docs/content/docs/plugins/2fa.mdx). The release's 2FA documentation distinguishes passwordless factor management from enforcement on sign-in. The GitHub Advisory API query filtered to `better-auth@1.7.18` returned zero matching public records. Retain disabled cookie caching in the design given [GHSA-xg6x-h9c9-2m83](https://github.com/advisories/GHSA-xg6x-h9c9-2m83).
+
+A Node import probe assembled the generated Prisma client, PostgreSQL driver adapter, Better Auth Prisma adapter and magic-link/2FA plugins. It found nine server functions: `getSession`, `revokeSession`, `revokeSessions`, `signOut`, `signInMagicLink`, `magicLinkVerify`, `enableTwoFactor`, `verifyTOTP` and `verifyBackupCode`. Better Auth logged that the one-model probe omitted `user`, `session`, `account`, `verification` and `twoFactor`. This verifies function availability only. No request or query exercised those functions. D04 remains open until the application verifies session-bound proof, first-factor-only rejection on all admin operations, factor enrollment, replay prevention and recovery against real PostgreSQL.
+
+**M1 remains blocked before application implementation.** The branch has no application schema, migrations, auth routes, security tests or implementation lockfile. Unit and integration tests executed: 0. Red/green evidence: none. App migrations, lint, strict typecheck, production build and full project audit were not run. All 99 acceptance rows remain `NOT WRITTEN` and `PENDING`. There is no implemented next-request denial path. The proposed control above requires a fresh database session and user lookup on each protected request with cookie caching disabled. After suspension commits, the deleted session or suspended user must cause denial when the unchanged cookie is presented. This scenario still needs real HTTP and PostgreSQL evidence.
+
+Resumption starts with Docker Desktop running and a successful daemon check, followed by the private PostgreSQL/Mailpit probe and release-matched authentication verification. No M1 sign-off has been reached. **M2 has not started.**
