@@ -1,31 +1,46 @@
 # Starter Business Acquisition Marketplace
 
-India-first proposed marketplace for operating businesses with indicative asking prices ₹5 lakh–₹50 lakh. See the authoritative [specification](docs/SPEC.md), [plan](docs/PLAN.md), [acceptance contract](docs/ACCEPTANCE.md), [risk register](docs/RISKS.md) and [unimplemented scope](docs/STUBS.md).
+India-first marketplace foundation for operating businesses with indicative asking prices ₹5 lakh–₹50 lakh. M1 provides a private local authentication preview. See the [specification](docs/SPEC.md), [plan](docs/PLAN.md), [acceptance contract](docs/ACCEPTANCE.md), [risk register](docs/RISKS.md) and [unimplemented scope](docs/STUBS.md).
 
-## Current state
+## Run M1 locally
 
-M0 is conditionally approved. M1 is authorized and blocked before application implementation. The macOS prerequisite probe verified Prisma 7.10.1 client generation. The Docker daemon was unavailable, so PostgreSQL and Mailpit integration and the administrator MFA design remain unverified. The branch contains planning documents and an infrastructure probe. See the [M1 prerequisite report](docs/reviews/M1-PREREQUISITE-REVIEW.md#macos-prerequisite-recheck--5-november-2026).
+Use Node 26.8.1 and npm 11.19.0 with a running Docker daemon and Compose. The PostgreSQL and Mailpit images are pinned by digest. In Docker Desktop installations where the CLI is missing from `PATH`, use the CLI from the app bundle and add its `Contents/Resources/bin` directory to the command's `PATH` so it can find the credential helper.
 
-## Reproduce the current inspection
-
-From the repository checkout:
+Create separate mode-0600 files for the application and the local database operator using the variable list in [.env.example](.env.example). Set independent high-entropy hex values for the two database passwords and the Better Auth secret. Put `DATABASE_URL`, `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM` and the optional `APP_LOCAL_ADMIN` in `.env`. Put the two Compose passwords and `OPERATOR_DATABASE_URL` in `.env.operator`. The app process needs only the `marketplace_app` credentials. Never give it the operator URL or enrollment ticket.
 
 ```sh
-git status --short
-git ls-files
-node --version
-npm --version
-docker --version
-docker compose version
-docker info --format '{{.ServerVersion}}'
-git ls-remote origin HEAD
-git diff --check
+docker compose --env-file .env.operator up -d --wait
+npm ci
+npm run db:generate
+npm run db:migrate
+npm run db:status
+npm run db:seed
+npm run dev
 ```
 
-When Docker Desktop is installed on macOS but the CLI is absent from `PATH`, use `/Applications/Docker.app/Contents/Resources/bin/docker` and `/Applications/Docker.app/Contents/Resources/cli-plugins/docker-compose` for the version and daemon checks. Use the runtime's existing proxy and CA trust for network checks. The app install and start commands depend on the future M1 manifest and lockfile.
+Open `http://127.0.0.1:3000` and request a link for a fictional `example.test` address. Open the local Mailpit inbox at `http://127.0.0.1:18025`, follow the link and click **Confirm sign-in**. The confirmation page sends the URL fragment to the server only in that POST. The mailbox capture and database ports bind to loopback. Use `docker compose --env-file .env.operator down` to stop the services and retain local database data.
 
-## M1 resumption
+## Local administrator enrollment and recovery
 
-Use the existing checkout. Restore access to the Docker daemon, then boot the private PostgreSQL and Mailpit services and verify the installed authentication APIs against PostgreSQL. Finalize D04 before implementing the affected admin flows. Pin the project toolchain and dependencies, commit the lockfile, and capture security tests' failing behavior before implementing each control. Document migrations, fictional-only seeds and engineering checks as they are verified. `.env.example` contains proposed variable names and blank secrets. Keep local credentials out of Git.
+Sign in first to verify the intended administrator mailbox. In a separate operator process, set `NODE_ENV=development`, `APP_LOCAL_ADMIN=true`, the same loopback `BETTER_AUTH_URL` and a new random 64-character lowercase hex `ADMIN_ENROLLMENT_TOKEN`. Run `npm run admin:bootstrap -- verified-admin@example.test`. Share the ticket with the intended local administrator over a separate secure channel. The CLI records one initial administrator and stores only the ticket digest. It cannot run in production or use the runtime DB role.
 
-No public beta until M1–M7 acceptance and legal/operational gates pass. No payments, escrow, lending, automated valuation, financial verification or legal ownership transfer are provided.
+With the administrator's mailbox session, enter the ticket, register the authenticator key, store the backup codes in a secure offline vault and confirm a TOTP code. The ticket expires in 15 minutes and is bound to the session that began enrollment. A fresh sign-in requires MFA again. Recovery requires a mailbox sign-in and an unused backup code and revokes the other sessions. Five failed attempts per account trigger a 15-minute lockout window across sessions. Keep operator access, enrollment material and recovery codes separate from email, logs and Git. Lost mailbox access, exhausted codes and abandoned enrollment require supervised operator review. There is no automated reset path. External administrator access and public release are outside this milestone.
+
+## Engineering checks
+
+The integration suite requires a disposable database named `marketplace_m1_test`, with PostgreSQL and Mailpit on loopback. Use a separate Compose project with `POSTGRES_DB=marketplace_m1_test`, unique test credentials, and test database URLs pointing to that name. Stop the development stack first or choose alternate service ports. The suite will mutate and clear its administrator fixtures and bind Next.js to port 3217. Its process requires both test DB URLs, `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM` and `M1_MAILPIT_URL` for the test services. Pass the test variables through the shell or an explicit Node env file.
+
+```sh
+npx --no-install playwright install chromium
+npm run lint
+npm run typecheck
+npm run build
+npm start
+# Stop the manually started app before running the suite.
+npm test
+M1_TEST_PRODUCTION=1 npm test
+npm audit
+npm audit signatures
+```
+
+The browser test uses Playwright's pinned Chromium. `M1_TEST_PRODUCTION=1` runs the suite against the compiled Next.js server and asserts Secure cookies and the production CSP. The application binds to loopback for both `npm run dev` and `npm start`. The [M1 review package](docs/reviews/M1-REVIEW.md) records test evidence and remaining release gates.

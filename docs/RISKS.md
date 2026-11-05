@@ -61,3 +61,9 @@ R05 remains OPEN. Exploratory full-tree npm audit reported **10 moderate finding
 R04's Prisma checksum and generation blocker cleared on this Mac. The earlier cloud egress restriction was not changed. The Docker daemon is the current STOP blocker, so PostgreSQL migrations, auth email and real authentication checks remain unavailable. See the [local results](reviews/M1-PREREQUISITE-REVIEW.md#macos-prerequisite-recheck--5-november-2026).
 
 R05 remains open. The limited Prisma and Better Auth probe audited 175 packages with zero advisories and verified 175 registry signatures and 69 attestations. The temporary tree excludes the prior ESLint chain and does not resolve those findings. A complete audit against the project's eventual lockfile remains due. R02/D04 and R01/R03/R06/R15/R19 remain open pending real application and database evidence.
+
+## M1 local implementation and review
+
+R01, R02/D04, R03, R06, R15 and R19 have local implementation and executed evidence. The M1 review records request-path denials, admin MFA and recovery tests, DB-backed privilege changes, protected logs, production-build cookie/CSP checks and local email delivery. This evidence is pending human review. R04's local prerequisites are resolved. R05's identified tooling advisory was remediated and the full npm audit is clear for the pinned tree. Repeat audits at later milestones. [M1 review](reviews/M1-REVIEW.md)
+
+R02 and R06 remain relevant to production administrator activation. The local operator model, separate ticket delivery and supervised account-loss procedure require deployment review. External admin access stays disabled. R15 regression requirements and R16 public abuse controls remain due. The shared PostgreSQL auth-write lock simplifies local ordering and requires capacity review before public use. R19 production delivery and the later notification paths remain open. R22's Founder-led interviews remain pending.

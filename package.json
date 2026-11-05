@@ -1,0 +1,61 @@
+{
+  "name": "business-marketplace",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "npm@11.19.0",
+  "engines": {
+    "node": "26.8.1",
+    "npm": "11.19.0"
+  },
+  "scripts": {
+    "dev": "next dev --hostname 127.0.0.1",
+    "build": "next build",
+    "start": "next start --hostname 127.0.0.1",
+    "lint": "eslint . --max-warnings 0",
+    "typecheck": "tsc --noEmit",
+    "test": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run",
+    "db:generate": "node --env-file-if-exists=.env.operator node_modules/prisma/build/index.js generate",
+    "db:migrate": "node --env-file-if-exists=.env.operator node_modules/prisma/build/index.js migrate deploy",
+    "db:status": "node --env-file-if-exists=.env.operator node_modules/prisma/build/index.js migrate status",
+    "db:seed": "node --env-file-if-exists=.env.operator scripts/seed.ts",
+    "admin:bootstrap": "node --env-file-if-exists=.env.operator scripts/bootstrap-admin.ts"
+  },
+  "dependencies": {
+    "@better-auth/prisma-adapter": "1.7.18",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "better-auth": "1.7.18",
+    "next": "16.4.5",
+    "nodemailer": "10.3.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@better-auth/utils": "0.5.1",
+    "@eslint/js": "10.0.1",
+    "@next/eslint-plugin-next": "16.4.5",
+    "@playwright/test": "1.64.1",
+    "@types/node": "26.6.6",
+    "@types/nodemailer": "8.0.2",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "eslint": "10.14.0",
+    "prisma": "7.10.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.72.1",
+    "vitest": "5.1.0"
+  },
+  "overrides": {
+    "eslint": {
+      "minimatch": "11.0.1"
+    },
+    "@eslint/config-array": {
+      "minimatch": "11.0.1"
+    },
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "11.0.1"
+    }
+  }
+}

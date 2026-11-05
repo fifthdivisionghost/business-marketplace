@@ -1,4 +1,6 @@
-# M0 plan and review package — SPEC 1.1
+# Milestone plan and review history — SPEC 1.1
+
+Current gate: M1 implementation and local verification are complete and pending human review. [M1 review package](reviews/M1-REVIEW.md). The M0 and prerequisite sections below retain their historical status.
 
 Status: **M0 CONDITIONALLY APPROVED by the Founder on 5 November 2026 (Asia/Kolkata), subject to the explicit decisions and deadlines below. M1 NOT STARTED and NOT AUTHORIZED by this documentation task.** The Founder accepted the fresh prerequisite evidence from the latest M0 review, rejected E01, approved narrowed E01-R, retained D04 as a mandatory M1 design blocker and provisionally decided D05 subject to qualified legal review. This change records those decisions for PR review; it does not select storage, finalize admin authentication, implement policy or authorize application code. No environment configuration was changed or published.
 
@@ -316,3 +318,17 @@ Documentation-only validation completed: Python compared AGENTS/SPEC/ACCEPTANCE/
 The previous STOP outcome describes the managed Linux runner. On Apple Silicon, the official macOS and previous Linux checksum URLs were reachable, the macOS archive SHA-256 matched, and Prisma 7.10.1 generated and validated a one-model PostgreSQL probe schema. A temporary five-dependency manifest installed under Node v26.8.1 and npm 11.19.0, including Better Auth and its Prisma adapter 1.7.18. The probe lockfile and generated client were kept outside the repository. These are candidate versions and partial toolchain evidence. See [commands and outputs](reviews/M1-PREREQUISITE-REVIEW.md#macos-prerequisite-recheck--5-november-2026).
 
 The local Docker 29.9.2 CLI and Compose v5.6.1 are present in Docker Desktop's bundle. The daemon could not be reached and starting Docker Desktop was denied by automatic review. Compose config parsed successfully. PostgreSQL and Mailpit could not be booted. M1 remains blocked before implementation under SPEC §2–3 and AGENTS.md. D04 is open pending installed runtime verification against real PostgreSQL, including first-factor denial, MFA proof binding, recovery replay and attempt budgeting. Resume with the daemon and private service checks. M2 has not started.
+
+### D04 implementation decision — local magic link and session-bound TOTP
+
+Enable only mailbox-verified magic links. Keep the Better Auth handler private and invoke documented server APIs through an explicit application route allowlist. Mail links carry their token in a URL fragment and the browser sends it only in an explicit same-origin JSON POST. Require an exact Origin, a custom request header and compatible Fetch Metadata on every mutation. Keep cookie caching and refresh disabled on reads.
+
+Administrators require a current ADMIN role and a database MFA proof linked to the exact active session. Initial enrollment requires an expiring, operator-issued ticket in addition to mailbox access. After successful TOTP, bind proof to the verified session returned by the cookie rotation or to the current session when there is no rotation. Recovery requires mailbox sign-in plus a verified authenticator's single-use encrypted backup code. Serialize factor mutations, budget verification attempts per account across sessions, and revoke all other sessions on recovery. Keep admin HTTP and CLI access restricted to an explicitly enabled loopback development instance. Production administrator activation is a separate review decision.
+
+The isolated runtime probe on PostgreSQL 18.6 used Better Auth and its Prisma adapter 1.7.18 with Prisma 7.10.1. `prisma db push` and `node d04.mjs` passed for the probe schema. Supported APIs issued a database session, rotated it on enrollment confirmation, rejected its old cookie, issued a distinct session for a new magic link, and allowed exactly one concurrent use of a recovery code. This resolves the API choice. Application HTTP, deployment boundaries and acceptance evidence remain due at the M1 review.
+
+### M1 implementation review
+
+The Docker Desktop daemon and private PostgreSQL and Mailpit services were verified locally. The repository contains the pinned Next.js application, PostgreSQL migration, fictional seed, app/operator database roles and local auth flows. Magic links are the sole login method. D04 is implemented for the isolated local admin path with session-bound TOTP or recovery proof and is pending human review. Production administrator activation remains a later deployment decision.
+
+The scoped minimatch override resolves the prior tooling advisory. Both the development server and the production build passed the 15-test M1 suite. Exact version pins, migrations, red/green behavior and checks are in the [M1 review package](reviews/M1-REVIEW.md). The acceptance matrix records actual evidence and retains all 99 permanent IDs. Stop at the M1 gate. M2 has not started.
