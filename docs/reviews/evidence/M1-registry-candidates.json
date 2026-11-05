@@ -1,0 +1,283 @@
+{
+  "next": {
+    "version": "16.4.5",
+    "engines": {
+      "node": ">=20.9.0"
+    },
+    "peerDependencies": {
+      "sass": "^1.3.0",
+      "react": "^18.2.0 || 19.0.0-rc-de68d2f4-20241204 || ^19.0.0",
+      "react-dom": "^18.2.0 || 19.0.0-rc-de68d2f4-20241204 || ^19.0.0",
+      "@playwright/test": "^1.51.1",
+      "@opentelemetry/api": "^1.1.0",
+      "babel-plugin-react-compiler": "*"
+    },
+    "dist": {
+      "tarball": "https://registry.npmjs.org/next/-/next-16.4.5.tgz",
+      "integrity": "sha512-rmdfsWosjTUO+6R0S3KokoIk6Kj0sWDRTe86tZHdqaWH/oXq/udX3/4xb+YQi7aWbyEFoglDU54kaifLCdXbBw=="
+    }
+  },
+  "react": {
+    "version": "19.3.1",
+    "engines": {
+      "node": ">=0.10.0"
+    },
+    "peerDependencies": null,
+    "dist": {
+      "tarball": "https://registry.npmjs.org/react/-/react-19.3.1.tgz",
+      "integrity": "sha512-QNhWdt7nrgVWWQG58QuGsAR3jv3Hbe4mb4vz7w2csnHavciZJgda1CPNaldF6eVxv90ud3jUXpKlHL69gO38yw=="
+    }
+  },
+  "react-dom": {
+    "version": "19.3.1",
+    "engines": null,
+    "peerDependencies": {
+      "react": "^19.3.1"
+    },
+    "dist": {
+      "tarball": "https://registry.npmjs.org/react-dom/-/react-dom-19.3.1.tgz",
+      "integrity": "sha512-Y0bARz53lhEC1NMCASs0/j+faB/zqt3R8hpvg1e8+61ZVJ4UL0UdC4cBbXfZMcIuhrfgeILTLe+ZeBCavQPtKQ=="
+    }
+  },
+  "typescript": {
+    "version": "7.0.2",
+    "engines": {
+      "node": ">=16.20.0"
+    },
+    "peerDependencies": null,
+    "dist": {
+      "tarball": "https://registry.npmjs.org/typescript/-/typescript-7.0.2.tgz",
+      "integrity": "sha512-8FYau96o3NKOhbjKi/qNvG/W5jhzxkbdm5sj9AbZ/5T5sWqn3hJgLfGx27sRKZWTvyzCP8dLRBTf5tBTSRVUNA=="
+    }
+  },
+  "prisma": {
+    "version": "7.10.1",
+    "engines": {
+      "node": "^20.19 || ^22.12 || >=24.0"
+    },
+    "peerDependencies": {
+      "typescript": ">=5.4.0",
+      "better-sqlite3": ">=9.0.0"
+    },
+    "dist": {
+      "tarball": "https://registry.npmjs.org/prisma/-/prisma-7.10.1.tgz",
+      "integrity": "sha512-GoVeErHGGtsSjsflQ1r2BA3RKTXtxNraQJz8OLkLhoLr7OgCscdx4qw4WMM4HnERYc+a1cq2VnMNbep+vOjNcQ=="
+    }
+  },
+  "@prisma/client": {
+    "version": "7.10.1",
+    "engines": {
+      "node": "^20.19 || ^22.12 || >=24.0"
+    },
+    "peerDependencies": {
+      "prisma": "*",
+      "typescript": ">=5.4.0"
+    },
+    "dist": {
+      "tarball": "https://registry.npmjs.org/@prisma/client/-/client-7.10.1.tgz",
+      "integrity": "sha512-5tgAbFGh//zVOC6WPNVgziOErJHYkUE+wmqCwbIyq6IrTXUYtv9y2iBFGh/Owo99Mx0+cr0j1FOrxkYBMuyhaQ=="
+    }
+  },
+  "@prisma/adapter-pg": {
+    "version": "7.10.1",
+    "engines": null,
+    "peerDependencies": null,
+    "dist": {
+      "tarball": "https://registry.npmjs.org/@prisma/adapter-pg/-/adapter-pg-7.10.1.tgz",
+      "integrity": "sha512-EP9ruPYHjKP80WZlb5qVaEXKgZjJieBFjAxcBtQnDAHD6+16UN4keVmBh6L/RUpuDQT2FQRbvKNgq5d4Ix+IkQ=="
+    }
+  },
+  "better-auth": {
+    "version": "1.7.17",
+    "engines": null,
+    "peerDependencies": {
+      "pg": "^8.0.0",
+      "vue": "^3.0.0",
+      "next": "^14.0.0 || ^15.0.0 || ^16.0.0",
+      "react": "^18.0.0 || ^19.0.0",
+      "mysql2": "^3.0.0",
+      "prisma": "^5.0.0 || ^6.0.0 || ^7.0.0",
+      "svelte": "^4.0.0 || ^5.0.0",
+      "vitest": "^2.0.0 || ^3.0.0 || ^4.0.0 || ^5.0.0",
+      "mongodb": "^6.0.0 || ^7.0.0",
+      "solid-js": "^1.0.0",
+      "react-dom": "^18.0.0 || ^19.0.0",
+      "drizzle-kit": ">=0.31.4 || >=1.0.0-beta.1",
+      "drizzle-orm": "^0.45.2 || >=1.0.0-rc.1 <2.0.0",
+      "@sveltejs/kit": "^2.0.0 || ^3.0.0",
+      "@lynx-js/react": "*",
+      "@prisma/client": "^5.0.0 || ^6.0.0 || ^7.0.0",
+      "@tanstack/react-start": "^1.0.0",
+      "@tanstack/solid-start": "^1.0.0"
+    },
+    "dist": {
+      "tarball": "https://registry.npmjs.org/better-auth/-/better-auth-1.7.17.tgz",
+      "integrity": "sha512-jLPt758k4R3kzCE2ie5BV2FXiLtpbINyC6e/OkcZK0aQOAnZdE2oLZofK1cZg3oXVd2GCFo47gnMy7sgykfUhQ=="
+    }
+  },
+  "@better-auth/prisma-adapter": {
+    "version": "1.7.17",
+    "engines": null,
+    "peerDependencies": {
+      "prisma": "^5.0.0 || ^6.0.0 || ^7.0.0",
+      "@prisma/client": "^5.0.0 || ^6.0.0 || ^7.0.0",
+      "@better-auth/core": "^1.7.17",
+      "@better-auth/utils": "^0.4.2 || ^0.5.0"
+    },
+    "dist": {
+      "tarball": "https://registry.npmjs.org/@better-auth/prisma-adapter/-/prisma-adapter-1.7.17.tgz",
+      "integrity": "sha512-gxowKIc8X8fUDPikuN+kWtfcGjXcy6CY/dpxJecSBDCn61g+T0AJdQpUzu7KhkjfYyw/ADxk7xtAc00tR7BoFA=="
+    }
+  },
+  "pg": {
+    "version": "8.23.1",
+    "engines": {
+      "node": ">= 16.0.0"
+    },
+    "peerDependencies": {
+      "pg-native": ">=3.0.1"
+    },
+    "dist": {
+      "tarball": "https://registry.npmjs.org/pg/-/pg-8.23.1.tgz",
+      "integrity": "sha512-aL96AHANtWjPLDOLqnhx+ngp9+UK7ETEU8VJrDCGvsSSi/mGLcWYsS6Herg7lmaBJe4uwrfqsa7gTEFaSizDoQ=="
+    }
+  },
+  "nodemailer": {
+    "version": "10.3.1",
+    "engines": {
+      "node": ">=20.0.0"
+    },
+    "peerDependencies": null,
+    "dist": {
+      "tarball": "https://registry.npmjs.org/nodemailer/-/nodemailer-10.3.1.tgz",
+      "integrity": "sha512-uF0AFsJC07Y1vdW7p580DKAnh7rAO+4UPSSB3mDCPNDufoiaOebV6JmrzpxB14OjEEEiBsNdYoM2Y+fN8M7BBA=="
+    }
+  },
+  "@types/nodemailer": {
+    "version": "8.0.2",
+    "engines": null,
+    "peerDependencies": {},
+    "dist": {
+      "tarball": "https://registry.npmjs.org/@types/nodemailer/-/nodemailer-8.0.2.tgz",
+      "integrity": "sha512-c7M5ox8p0nEOfbJ2E9Qcmt8/QCu/VzsiAhzBiZbvky2PhKZDHpKB3sQHBM5MEZNkCfBOaS6S9//AGPRTNB7IaA=="
+    }
+  },
+  "@types/node": {
+    "version": "26.6.6",
+    "engines": null,
+    "peerDependencies": {},
+    "dist": {
+      "tarball": "https://registry.npmjs.org/@types/node/-/node-26.6.6.tgz",
+      "integrity": "sha512-MzQj+8Kx3XI40OmUAE6Qoh58ZMNstNNMwn2nfd3qWsfe7nDNSqJNzes4njhz6AHwrSHOffSLwXU6yb474Q4aog=="
+    }
+  },
+  "@types/react": {
+    "version": "19.3.0",
+    "engines": null,
+    "peerDependencies": {},
+    "dist": {
+      "tarball": "https://registry.npmjs.org/@types/react/-/react-19.3.0.tgz",
+      "integrity": "sha512-N0rFCuH9YoxG9/m61l9MfpJKfmLOVU0em7ipIz6TRgSSkvReLB9vL85GB+yr8Bs5leqpvg96JSwF4ZS1s4viQg=="
+    }
+  },
+  "@types/react-dom": {
+    "version": "19.3.0",
+    "engines": null,
+    "peerDependencies": {
+      "@types/react": "^19.3.0"
+    },
+    "dist": {
+      "tarball": "https://registry.npmjs.org/@types/react-dom/-/react-dom-19.3.0.tgz",
+      "integrity": "sha512-ZI7bU42mZXXKHn/qNLEw2IrbiINU7X5+vfgdixBHkCNpYWXjKgfQ/P+uyGb5CjOLB9UcnTeg3rylQtV2hym44Q=="
+    }
+  },
+  "@types/pg": {
+    "version": "8.23.1",
+    "engines": null,
+    "peerDependencies": {},
+    "dist": {
+      "tarball": "https://registry.npmjs.org/@types/pg/-/pg-8.23.1.tgz",
+      "integrity": "sha512-fKVHpikPdg4GKks3JuLEhvwSyvwzF23hnabPy6DD8ljVbC7+6J5dQzdv4arV6jqq57djnMgs1HKBxX4P8aBI3A=="
+    }
+  },
+  "vitest": {
+    "version": "5.1.0",
+    "engines": {
+      "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
+    },
+    "peerDependencies": {
+      "vite": "^6.4.0 || ^7.0.0 || ^8.0.0",
+      "jsdom": "*",
+      "happy-dom": "*",
+      "@vitest/ui": "5.1.0",
+      "@types/node": "^22.0.0 || >=24.0.0",
+      "@edge-runtime/vm": "*",
+      "@opentelemetry/api": "^1.9.0",
+      "@vitest/coverage-v8": "5.1.0",
+      "@vitest/browser-preview": "5.1.0",
+      "@vitest/coverage-istanbul": "5.1.0",
+      "@vitest/browser-playwright": "5.1.0",
+      "@vitest/browser-webdriverio": "^5.0.0-beta.5 || >=5.0.0"
+    },
+    "dist": {
+      "tarball": "https://registry.npmjs.org/vitest/-/vitest-5.1.0.tgz",
+      "integrity": "sha512-MzmNFnrwa8v8lF1bLxw3UJ4EREwVOVb75VqJZmUDRjJ6EluK/x9th7qTbaeDk41WxE1GxWqmTXcdsfobfH5sOA=="
+    }
+  },
+  "eslint": {
+    "version": "10.14.0",
+    "engines": {
+      "node": "^20.19.0 || ^22.13.0 || >=24"
+    },
+    "peerDependencies": {
+      "jiti": "*"
+    },
+    "dist": {
+      "tarball": "https://registry.npmjs.org/eslint/-/eslint-10.14.0.tgz",
+      "integrity": "sha512-T0pNsxkb9IKmtQjhpK3d7nWOpFv+YHuMbTJnSVMoQblF0onvXfErrtp4V1jHtsQPan7dKaGVD0q1WCXnzMF31A=="
+    }
+  },
+  "eslint-config-next": {
+    "version": "16.4.5",
+    "engines": null,
+    "peerDependencies": {
+      "eslint": ">=9.0.0",
+      "typescript": ">=3.3.1"
+    },
+    "dist": {
+      "tarball": "https://registry.npmjs.org/eslint-config-next/-/eslint-config-next-16.4.5.tgz",
+      "integrity": "sha512-mvh39zYLoNjpT5tVmf8xZu7i5lEOb5jN5cW6qD9OpeCp4GEEOeYta0Z2XyKiD0pYdlvm5/Td6Bi890maPRlIjg=="
+    }
+  },
+  "zod": {
+    "version": "4.6.7",
+    "engines": null,
+    "peerDependencies": null,
+    "dist": {
+      "tarball": "https://registry.npmjs.org/zod/-/zod-4.6.7.tgz",
+      "integrity": "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="
+    }
+  },
+  "tsx": {
+    "version": "4.23.15",
+    "engines": {
+      "node": ">=18.0.0"
+    },
+    "peerDependencies": null,
+    "dist": {
+      "tarball": "https://registry.npmjs.org/tsx/-/tsx-4.23.15.tgz",
+      "integrity": "sha512-Yiex1Ovn8z2xPpOWckIiysV1SSyRMY9BkLF++q0yKiDxCqRhosKfMg3janKkiLBwZ5c/YryloKwGZcrEmtwxKw=="
+    }
+  },
+  "@playwright/test": {
+    "version": "1.64.1",
+    "engines": {
+      "node": ">=20"
+    },
+    "peerDependencies": null,
+    "dist": {
+      "tarball": "https://registry.npmjs.org/@playwright/test/-/test-1.64.1.tgz",
+      "integrity": "sha512-IaYGml/nSOiZWROfPtuIL7neuu9qDOZ3TNvNljUIrhDMxiGTgPjzj/g9p9RxpS2tSepPDRY+UwAaEeiKtUvIAg=="
+    }
+  }
+}
