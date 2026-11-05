@@ -35,3 +35,25 @@ The isolated Compose project `marketplace-pr3-remediation` ran PostgreSQL 18.6 a
 | `npm --registry=https://registry.npmjs.org/ audit` and `npm --registry=https://registry.npmjs.org/ audit signatures` | Zero known vulnerabilities reported. 338 verified registry signatures and 135 verified attestations. |
 
 All 99 acceptance IDs are preserved. Human M1 review is pending.
+
+## Legacy TOTP upgrade follow-up
+
+The independent review of `b13a376` reproduced an upgrade replay. Legacy verification accepted A and B but kept only B, so the earlier migration could not remember A while it was still valid. GitHub reported zero deployment records, the repository documents disposable loopback deployments, and the local Docker inventory had no containers or volumes before testing. No persistent use was found in those records. They cannot establish that every copy of the published migration was disposable, so migration history stays intact.
+
+The [additive guard](../../prisma/migrations/20261105020000_m1_totp_upgrade_guard/migration.sql) takes the existing auth transaction lock, revokes administrator sessions, and on databases with a verified factor blocks TOTP proof writes for 90 seconds using the database clock. The cutoff covers the pinned verifier's full validity window of three 30-second steps. A rejected proof write rolls back the MFA transaction before it can return a replacement cookie. Clean installations have no existing factor and incur no delay. Stop old application processes before upgrading, as for the earlier schema change. Recovery still follows its existing controls.
+
+The [upgrade regression](../../tests/integration/totp-upgrade.test.ts) uses an isolated database on the disposable PostgreSQL instance. It verifies A and B with the pinned Better Auth verifier, writes the legacy last-code state, applies the checked-in migrations, then exercises the application route with a fresh first-factor session. It checks that A is still cryptographically valid, the replay returns 503 with no cookie, no MFA proof is persisted, and the first-factor session still receives 403 on the admin route.
+
+Commands below use the disposable Compose project `pr3-totp-upgrade`, its temporary environment file (`$m1_env`), and the pinned local Chromium via `PLAYWRIGHT_BROWSERS_PATH` for browser tests.
+
+| Command | Observed result |
+| --- | --- |
+| `node --env-file="$m1_env" node_modules/vitest/vitest.mjs run tests/integration/totp-upgrade.test.ts --no-cache` before the fix | 1 failed. Replay returned HTTP 200 instead of 503. |
+| `node --env-file="$m1_env" node_modules/prisma/build/index.js migrate deploy` | All three migrations applied to a clean database. |
+| `node --env-file="$m1_env" node_modules/prisma/build/index.js migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code` | No difference detected. |
+| `node --env-file="$m1_env" node_modules/vitest/vitest.mjs run --no-cache` | 18 passed across three files. |
+| `NEXT_TELEMETRY_DISABLED=1 npm run build` and `M1_TEST_PRODUCTION=1 node --env-file="$m1_env" node_modules/vitest/vitest.mjs run --no-cache` | Fresh production build passed. All 18 tests passed, including the production HTTP auth suite and direct route upgrade regression. |
+| `npm run lint` and `node node_modules/typescript/bin/tsc --noEmit --incremental false` | Both exited 0. |
+| `npm audit --cache /private/tmp/pr3-totp-audit-cache` | Zero reported vulnerabilities. |
+
+SEC-008 and OPS-002 retain their original IDs. All 99 IDs are preserved. Final approval requires independent verification of the upgrade fix on the updated PR head and explicit human M1 approval. M2 has not started.
