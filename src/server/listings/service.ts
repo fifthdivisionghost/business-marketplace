@@ -44,7 +44,8 @@ export async function publicTeaser(id: string) {
       AND snapshot."publicAskingPriceBand" IS NOT NULL
       AND ((snapshot."publicRevenueBand" IS NULL AND snapshot."publicRevenuePeriod" IS NULL)
         OR (snapshot."publicRevenueBand" IS NOT NULL AND snapshot."candidateRevenuePeriod" = 'ANNUAL'
-          AND snapshot."publicRevenuePeriod" = 'ANNUAL'))
+          AND snapshot."publicRevenuePeriod" = 'ANNUAL'
+          AND snapshot."publicRevenueBand" = snapshot."candidateRevenueBand"))
       AND seller."suspendedAt" IS NULL AND seller."sellerBlockedAt" IS NULL AND seller."emailVerified"
   `;
   if (!teaser) return failure(404);
