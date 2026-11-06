@@ -1,11 +1,11 @@
 # Unimplemented scope and boundaries
 
-M0 is conditionally approved. M1 provides a private authentication foundation and is pending human review. See the [M1 review package](reviews/M1-REVIEW.md) for implemented scope and evidence.
+M0 was conditionally approved. M1 merged at `4411c96`. M2 provides a private seller listing and review workspace. See the [M2 review package](reviews/M2-REVIEW.md) for scope and evidence.
 
 | Planned stage | Absent capability / future verification |
 | --- | --- |
 | M1 boundary | Local-only administrator and email access. No automated reset for a lost mailbox, exhausted recovery codes or abandoned enrollment. No production email provider, public endpoint or production administrator activation. |
-| M2 | Seller onboarding/lifecycle, confidential detail, approved public teaser split, manual confidentiality review and fictional demo seeds |
+| M2 boundary | Local administrator review only. The fictional seed is an unpublished draft. Evidence is a private description until the M5 file milestones. |
 | M3 | Banded discovery, filtering/sorting/pagination, empty/error/responsive views and actual leakage/re-identification checks |
 | M4 | Immutable NDA artifacts/acceptances, scoped seller grants, expiry/revocation/supersession and reusable authorization |
 | M5a | Approved private object store, upload validation/quarantine, real ClamAV/signature checks, scan persistence, measured capacity and failure tests |

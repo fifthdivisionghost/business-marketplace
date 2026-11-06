@@ -44,3 +44,9 @@ npm audit signatures
 ```
 
 The browser test uses Playwright's pinned Chromium. `M1_TEST_PRODUCTION=1` runs the suite against the compiled Next.js server and asserts Secure cookies and the production CSP. The application binds to loopback for both `npm run dev` and `npm start`. The [M1 review package](docs/reviews/M1-REVIEW.md) records test evidence and remaining release gates.
+
+## M2 seller listings
+
+After enabling the seller role from the account page, open the listing workspace to create and submit a Starter listing. Use the local administrator workflow above to enroll and verify MFA before opening the review queue. An administrator reviews the controlled candidate, may suppress fields or reject it, then publishes the approved revision in a separate action. An approved and published teaser is available by ID at `/api/listings/public?id=<id>` on the private preview.
+
+The M2 tests run with the same disposable database and test commands as M1. See the [M2 review package](docs/reviews/M2-REVIEW.md) for setup, transition rules and evidence.
