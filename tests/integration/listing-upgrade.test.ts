@@ -43,6 +43,8 @@ test("populated upgrade retains the actual suppressed legacy projection", async 
       }
     }
     expect((await sql.query('SELECT count(*)::int AS count FROM "ListingPublicTeaser"')).rows[0].count).toBe(0);
+    expect((await sql.query(`SELECT count(*)::int AS count FROM pg_trigger
+      WHERE tgname = 'ListingPublicTeaser_archive_bridge' AND NOT tgisinternal`)).rows[0].count).toBe(0);
     expect((await sql.query(`SELECT to_regclass('"LegacyListingPublication"') AS archive`)).rows[0].archive).not.toBeNull();
     expect((await sql.query('SELECT * FROM "LegacyListingPublication" ORDER BY "listingId"')).rows).toMatchObject([{
       listingId: "late-listing", revision: 1, category: "FOOD", region: null,
