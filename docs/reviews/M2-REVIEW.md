@@ -114,3 +114,11 @@ Final evidence on the disposable loopback Compose project `bm-second` used the s
 | Acceptance comparison | All 99 permanent IDs retained in order |
 
 Earlier migration files and the dependency pins remain byte-identical. Human review is pending. M3 has not started.
+
+
+## Follow-up hardening (pending independent test execution)
+
+- `20261106005900_legacy_publication_bridge` is an additive bridge before the existing destructive migration. It locks the live teaser table while backfilling the immutable legacy archive, then installs an owner-defined INSERT/UPDATE/DELETE capture trigger. Publications committed after the initial archive but before withdrawal are captured; transaction-held table locks serialize capture with concurrent writes. Old applied migrations remain byte-identical. If both earlier migrations already ran and the only historical row was destroyed, no SQL-only recovery is possible without backups.
+- `20261106021000_snapshot_review_enforcement` adds a new NOT VALID constraint that enforces equality of candidate and public revenue bands for newly written rows. It replaces the review-eligibility trigger function with a `public.`-qualified table reference and a restricted search path. The public teaser query independently rejects mismatched bands.
+- Integration regressions now cover a publication created between archive and reset migrations, malicious temporary-table shadowing of review eligibility, and unequal candidate/public revenue bands. The repository Node engine pin is aligned with `.node-version` at 26.13.0.
+- **Execution status:** Changes were authored via the GitHub connector and have **not** been executed against PostgreSQL, test runner, lint or production build in this session. The branch remains a draft pending local test evidence and independent review.
