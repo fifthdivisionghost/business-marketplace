@@ -4,7 +4,7 @@ India-first marketplace foundation for operating businesses with indicative aski
 
 ## Run M1 locally
 
-Use Node 26.8.1 and npm 11.19.0 with a running Docker daemon and Compose. The PostgreSQL and Mailpit images are pinned by digest. In Docker Desktop installations where the CLI is missing from `PATH`, use the CLI from the app bundle and add its `Contents/Resources/bin` directory to the command's `PATH` so it can find the credential helper.
+Use Node 26.13.0 and npm 11.19.0 with a running Docker daemon and Compose. The PostgreSQL and Mailpit images are pinned by digest. In Docker Desktop installations where the CLI is missing from `PATH`, use the CLI from the app bundle and add its `Contents/Resources/bin` directory to the command's `PATH` so it can find the credential helper.
 
 Create separate mode-0600 files for the application and the local database operator using the variable list in [.env.example](.env.example). Set independent high-entropy hex values for the two database passwords and the Better Auth secret. Put `DATABASE_URL`, `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM` and the optional `APP_LOCAL_ADMIN` in `.env`. Put the two Compose passwords and `OPERATOR_DATABASE_URL` in `.env.operator`. The app process needs only the `marketplace_app` credentials. Never give it the operator URL or enrollment ticket.
 
