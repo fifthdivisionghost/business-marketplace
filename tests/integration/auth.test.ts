@@ -965,3 +965,36 @@ test("restricted role cannot insert a contradictory annual snapshot", async () =
   expect((await listingGet("public", published)).status).toBe(404);
 
 });
+
+
+test("restricted role cannot shadow review eligibility or forge revenue bands", async () => {
+  const seller = await listingSeller();
+  const admin = await reviewAdmin();
+  const id = await createListing(seller);
+  await db.listingReview.create({
+    data: { listingId: id, revision: 1, reviewerId: admin.id, decision: "APPROVED", snapshotEligible: false },
+  });
+
+  await expect(appDb.$transaction(async (tx) => {
+    await tx.$executeRawUnsafe(
+      'CREATE TEMP TABLE "ListingReview" ("listingId" TEXT, revision INTEGER, "snapshotEligible" BOOLEAN) ON COMMIT DROP',
+    );
+    await tx.$executeRaw`INSERT INTO pg_temp."ListingReview" ("listingId", revision, "snapshotEligible")
+      VALUES (${id}, 1, true)`;
+    await tx.$executeRaw`INSERT INTO public."ListingReviewSnapshot" (
+      "listingId", revision, "candidateCategory", "candidateRegion", "candidateAskingPriceBand",
+      "candidateRevenueBand", "candidateRevenuePeriod", "publicAskingPriceBand", "publicRevenueBand", "publicRevenuePeriod"
+    ) VALUES (${id}, 1, 'SERVICES', 'WEST', 'FROM_10L', 'FROM_10L',
+      'ANNUAL', 'FROM_10L', 'FROM_10L', 'ANNUAL')`;
+  })).rejects.toThrow();
+
+  await db.listingReview.update({
+    where: { listingId_revision: { listingId: id, revision: 1 } },
+    data: { snapshotEligible: true },
+  });
+  await expect(appDb.$executeRaw`INSERT INTO public."ListingReviewSnapshot" (
+    "listingId", revision, "candidateCategory", "candidateRegion", "candidateAskingPriceBand",
+    "candidateRevenueBand", "candidateRevenuePeriod", "publicAskingPriceBand", "publicRevenueBand", "publicRevenuePeriod"
+  ) VALUES (${id}, 1, 'SERVICES', 'WEST', 'FROM_10L', 'FROM_10L',
+    'ANNUAL', 'FROM_10L', 'FROM_50L', 'ANNUAL')`).rejects.toThrow();
+});
