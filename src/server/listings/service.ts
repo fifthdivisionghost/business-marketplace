@@ -1,4 +1,4 @@
-import type { Prisma } from "../../generated/prisma/client.ts";
+import type { ListingBand, ListingCategory, ListingRegion, Prisma } from "../../generated/prisma/client.ts";
 import { db } from "../db.ts";
 import { audit, failure, json } from "../security.ts";
 import { bands, priceBands, splitDraft } from "./fields.ts";
@@ -13,20 +13,37 @@ const activeSeller = {
   roles: { some: { role: "SELLER" } },
 } satisfies Prisma.UserWhereInput;
 
-const row = { id: true, status: true, revision: true, saleStatus: true, fictional: true } as const;
-const candidateFields = { category: true, region: true, askingPriceBand: true, revenueBand: true } as const;
+const row = { id: true, status: true, revision: true, mutationVersion: true, saleStatus: true, fictional: true } as const;
+const candidateFields = { category: true, region: true, askingPriceBand: true, revenueBand: true, revenuePeriod: true } as const;
 const detailFields = {
-  askingPrice: true, revenue: true, revenuePeriod: true, businessName: true, exactLocation: true,
+  askingPrice: true, revenue: true, revenuePeriod: true, legacyRevenuePeriod: true, businessName: true, exactLocation: true,
   contact: true, operations: true, ownerInvolvement: true, saleStructure: true, obligations: true,
   saleReason: true, evidence: true, suppliers: true, customers: true, ownerIdentity: true,
   liabilities: true, contracts: true,
 } as const;
 
 export async function publicTeaser(id: string) {
-  const teaser = await db().listingPublicTeaser.findFirst({
-    where: { listingId: id, listing: { status: "PUBLISHED", seller: activeSeller }, review: { decision: "APPROVED" } },
-    select: { ...candidateFields, listingId: true, listing: { select: { fictional: true } } },
-  });
+  // One statement binds the published marker, current revision, approved snapshot and seller eligibility.
+  const [teaser] = await db().$queryRaw<{
+    listingId: string; category: ListingCategory | null; region: ListingRegion | null;
+    askingPriceBand: ListingBand; revenueBand: ListingBand | null; revenuePeriod: "ANNUAL" | null;
+    fictional: boolean;
+  }[]>`
+    SELECT t."listingId", snapshot."publicCategory" AS category, snapshot."publicRegion" AS region,
+      snapshot."publicAskingPriceBand" AS "askingPriceBand", snapshot."publicRevenueBand" AS "revenueBand",
+      snapshot."publicRevenuePeriod" AS "revenuePeriod", listing.fictional
+    FROM "ListingPublicTeaser" t
+    JOIN "BusinessListing" listing ON listing.id = t."listingId" AND listing.revision = t.revision
+    JOIN "ListingReview" review ON review."listingId" = t."listingId" AND review.revision = t.revision
+    JOIN "TeaserRiskReview" risk ON risk."listingId" = t."listingId" AND risk.revision = t.revision
+    JOIN "ListingReviewSnapshot" snapshot ON snapshot."listingId" = t."listingId" AND snapshot.revision = t.revision
+    JOIN "User" seller ON seller.id = listing."sellerId"
+    JOIN "UserRole" role ON role."userId" = seller.id AND role.role = 'SELLER'
+    WHERE t."listingId" = ${id} AND listing.status = 'PUBLISHED' AND review.decision = 'APPROVED'
+      AND risk.identifiers AND risk.combination AND risk."financialBands"
+      AND snapshot."publicAskingPriceBand" IS NOT NULL
+      AND seller."suspendedAt" IS NULL AND seller."sellerBlockedAt" IS NULL AND seller."emailVerified"
+  `;
   if (!teaser) return failure(404);
   return json({
     id: teaser.listingId,
@@ -35,8 +52,9 @@ export async function publicTeaser(id: string) {
     region: teaser.region,
     askingPriceBand: priceBands[teaser.askingPriceBand],
     revenueBand: teaser.revenueBand && bands[teaser.revenueBand],
-    summary: "Operating business offered for sale. Asking price is indicative. Revenue is seller-reported and has not been independently verified.",
-    fictional: teaser.listing.fictional,
+    revenuePeriod: teaser.revenuePeriod,
+    summary: "Operating business offered for sale. Asking price is indicative. Any revenue shown covers a full year, is seller-reported and has not been independently verified.",
+    fictional: teaser.fictional,
   });
 }
 
@@ -73,22 +91,52 @@ export async function reviewListing(id: string, reviewerId: string) {
       ...row, ...candidateFields,
       reviews: {
         where: { decision: "APPROVED" }, orderBy: { revision: "desc" }, take: 1,
-        select: { revision: true, risk: { select: { suppressCategory: true, suppressRegion: true, suppressRevenue: true } } },
+        select: { revision: true, snapshot: { select: {
+          publicCategory: true, publicRegion: true, publicAskingPriceBand: true, publicRevenueBand: true,
+        } } },
       },
     },
   });
   if (!listing) return failure(404);
-  const { reviews, category, region, revenueBand, askingPriceBand, ...metadata } = listing;
+  const { reviews, category, region, revenueBand, askingPriceBand, revenuePeriod, ...metadata } = listing;
   const latest = reviews[0];
-  const risk = latest?.revision === listing.revision ? latest.risk : null;
+  const approved = latest?.revision === listing.revision ? latest.snapshot : null;
+  const visibleRevenue = approved ? approved.publicRevenueBand : revenueBand;
   return json({
     ...metadata,
-    category: risk?.suppressCategory ? null : category,
-    region: risk?.suppressRegion ? null : region,
-    askingPriceBand: priceBands[askingPriceBand],
-    revenueBand: risk?.suppressRevenue ? null : bands[revenueBand],
+    category: approved ? approved.publicCategory : category,
+    region: approved ? approved.publicRegion : region,
+    askingPriceBand: priceBands[approved?.publicAskingPriceBand ?? askingPriceBand],
+    revenueBand: visibleRevenue && bands[visibleRevenue],
+    candidateRevenuePeriod: revenuePeriod,
   });
 }
+
+export async function reviewHistory(id: string, reviewerId: string) {
+  const listing = await db().businessListing.findFirst({
+    where: { id, sellerId: { not: reviewerId }, reviews: { some: {} } },
+    select: {
+      reviews: {
+        orderBy: { revision: "desc" },
+        select: {
+          revision: true, reviewerId: true, decision: true, createdAt: true,
+          risk: { select: {
+            identifiers: true, combination: true, financialBands: true,
+            suppressCategory: true, suppressRegion: true, suppressRevenue: true, residualRisk: true,
+          } },
+          snapshot: { select: snapshotFields },
+        },
+      },
+    },
+  });
+  return listing ? json(listing) : failure(404);
+}
+
+const snapshotFields = {
+  candidateCategory: true, candidateRegion: true, candidateAskingPriceBand: true,
+  candidateRevenueBand: true, candidateRevenuePeriod: true, publicCategory: true,
+  publicRegion: true, publicAskingPriceBand: true, publicRevenueBand: true, publicRevenuePeriod: true,
+} as const;
 
 export async function createListing(tx: Tx, sellerId: string, input: z.infer<typeof draftInput>) {
   const { candidate, detail } = splitDraft(input);
@@ -118,7 +166,7 @@ export type ListingMutation =
 
 export async function changeListing(tx: Tx, actorId: string, admin: boolean, mutation: ListingMutation) {
   const { action, input } = mutation;
-  const { id, revision } = input;
+  const { id, revision, mutationVersion } = input;
   const listing = await tx.businessListing.findFirst({
     where: { id, ...(admin ? { seller: activeSeller } : { sellerId: actorId }) },
     select: { ...row, ...candidateFields, sellerId: true },
@@ -126,7 +174,29 @@ export async function changeListing(tx: Tx, actorId: string, admin: boolean, mut
   if (!listing) return failure(404);
   if (admin && listing.sellerId === actorId) return failure(403);
   const allowed: readonly typeof listing.status[] = transitions[action];
-  if (revision !== listing.revision || !allowed.includes(listing.status)) return failure(409);
+  if (revision !== listing.revision || mutationVersion !== listing.mutationVersion || !allowed.includes(listing.status)) {
+    return failure(409);
+  }
+
+  const approved = action === "publish" ? await tx.listingReviewSnapshot.findFirst({
+    where: { listingId: id, revision, review: { decision: "APPROVED", risk: { isNot: null } } },
+    select: { publicCategory: true, publicRegion: true, publicAskingPriceBand: true, publicRevenueBand: true },
+  }) : null;
+  if (action === "publish" && !approved?.publicAskingPriceBand) return failure(409);
+
+  const claimed = await tx.businessListing.updateMany({
+    where: { id, revision, mutationVersion, status: listing.status },
+    data: { mutationVersion: { increment: 1 } },
+  });
+  if (claimed.count !== 1) return failure(409);
+
+  const candidateSnapshot = {
+    candidateCategory: listing.category,
+    candidateRegion: listing.region,
+    candidateAskingPriceBand: listing.askingPriceBand,
+    candidateRevenueBand: listing.revenueBand,
+    candidateRevenuePeriod: listing.revenuePeriod,
+  };
 
   let update: Prisma.BusinessListingUpdateInput;
   switch (mutation.action) {
@@ -137,8 +207,17 @@ export async function changeListing(tx: Tx, actorId: string, admin: boolean, mut
     }
     case "approve": {
       const { checklist, suppressCategory, suppressRegion, suppressRevenue, residualRisk } = mutation.input;
+      const publicRevenue = !suppressRevenue && listing.revenuePeriod === "ANNUAL";
       await tx.listingReview.create({ data: {
         listingId: id, revision, reviewerId: actorId, decision: "APPROVED",
+        snapshot: { create: {
+          ...candidateSnapshot,
+          publicCategory: suppressCategory ? null : listing.category,
+          publicRegion: suppressRegion ? null : listing.region,
+          publicAskingPriceBand: listing.askingPriceBand,
+          publicRevenueBand: publicRevenue ? listing.revenueBand : null,
+          publicRevenuePeriod: publicRevenue ? "ANNUAL" : null,
+        } },
         risk: { create: { ...checklist, suppressCategory, suppressRegion, suppressRevenue, residualRisk } },
       } });
       update = { status: "APPROVED" };
@@ -147,20 +226,15 @@ export async function changeListing(tx: Tx, actorId: string, admin: boolean, mut
     case "reject":
       await tx.listingReview.create({ data: {
         listingId: id, revision, reviewerId: actorId, decision: "REJECTED", reason: mutation.input.reason,
+        snapshot: { create: candidateSnapshot },
       } });
       update = { status: "REJECTED" };
       break;
     case "publish": {
-      const approval = await tx.teaserRiskReview.findFirst({
-        where: { listingId: id, revision, review: { decision: "APPROVED" } },
-        select: { suppressCategory: true, suppressRegion: true, suppressRevenue: true },
-      });
-      if (!approval) return failure(409);
+      if (!approved?.publicAskingPriceBand) throw new Error("Missing approved projection");
       await tx.listingPublicTeaser.create({ data: {
-        listingId: id, revision, askingPriceBand: listing.askingPriceBand,
-        category: approval.suppressCategory ? null : listing.category,
-        region: approval.suppressRegion ? null : listing.region,
-        revenueBand: approval.suppressRevenue ? null : listing.revenueBand,
+        listingId: id, revision, askingPriceBand: approved.publicAskingPriceBand,
+        category: approved.publicCategory, region: approved.publicRegion, revenueBand: approved.publicRevenueBand,
       } });
       update = { status: "PUBLISHED" };
       break;
@@ -180,7 +254,7 @@ export async function changeListing(tx: Tx, actorId: string, admin: boolean, mut
   }
 
   if (listing.status === "PUBLISHED") await tx.listingPublicTeaser.deleteMany({ where: { listingId: id } });
-  const result = await tx.businessListing.update({ where: { id, revision }, data: update, select: row });
+  const result = await tx.businessListing.update({ where: { id }, data: update, select: row });
   await audit(tx, `LISTING_${action.toUpperCase()}`, actorId, id);
   return json(result);
 }

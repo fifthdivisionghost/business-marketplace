@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { categories, regions } from "../../listing-options.ts";
+import { categories, regions, revenuePeriods } from "../../listing-options.ts";
 
 const short = z.string().trim().max(100);
 const notes = z.string().trim().max(300);
@@ -10,7 +10,7 @@ export const draftInput = z.object({
   region: z.enum(regions),
   askingPrice: z.int().min(500_000).max(5_000_000),
   revenue: z.int().min(0).max(2_147_483_647),
-  revenuePeriod: short.min(1),
+  revenuePeriod: z.enum(revenuePeriods),
   businessName: short.min(1),
   exactLocation: notes,
   contact: short,
@@ -28,7 +28,8 @@ export const draftInput = z.object({
 });
 
 export const idInput = z.uuid();
-export const versionInput = z.object({ id: idInput, revision: z.int().min(1).max(2_147_483_647) });
+export const versionInput = z.object({ id: idInput, revision: z.int().min(1).max(2_147_483_647),
+  mutationVersion: z.int().min(1).max(2_147_483_647) });
 export const editInput = draftInput.extend(versionInput.shape);
 export const approveInput = versionInput.extend({
   checklist: z.object({
@@ -73,6 +74,7 @@ export function splitDraft({
       category, region,
       askingPriceBand: askingPrice >= 2_500_000 ? "FROM_25L" as const : band(askingPrice),
       revenueBand: band(revenue),
+      revenuePeriod,
     },
     detail: {
       askingPrice, revenue, revenuePeriod, businessName, exactLocation, contact, operations,

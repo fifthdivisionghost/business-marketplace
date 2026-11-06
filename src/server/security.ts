@@ -64,6 +64,13 @@ export async function readJson(request: Request, maxBytes = 4096) {
   }
 }
 
+export function hasSessionCookie(headers: Headers) {
+  return headers.get("cookie")?.split(";").some((entry) => {
+    const cookie = entry.trim();
+    return SESSION_COOKIE.test(cookie) && cookie.indexOf("=") < cookie.length - 1;
+  }) ?? false;
+}
+
 export function authCookies(response: Response) {
   return response.headers.getSetCookie().filter((value) => SESSION_COOKIE.test(value));
 }

@@ -205,6 +205,13 @@ enum ListingReviewDecision {
   REJECTED
 }
 
+enum ListingRevenuePeriod {
+  ANNUAL
+  MONTHLY
+  PARTIAL
+  LEGACY_UNCLASSIFIED
+}
+
 model BusinessListing {
   id              String @id @default(uuid())
   sellerId        String
@@ -213,10 +220,12 @@ model BusinessListing {
   status          ListingStatus @default(DRAFT)
   saleStatus      ListingSaleStatus @default(AVAILABLE)
   revision        Int @default(1)
+  mutationVersion Int @default(1)
   category        ListingCategory
   region          ListingRegion
   askingPriceBand ListingBand
   revenueBand     ListingBand
+  revenuePeriod   ListingRevenuePeriod @default(LEGACY_UNCLASSIFIED)
   fictional       Boolean @default(false)
   detail          ListingConfidentialDetail?
   reviews         ListingReview[]
@@ -233,7 +242,8 @@ model ListingConfidentialDetail {
   listing          BusinessListing @relation(fields: [listingId], references: [id], onDelete: Restrict)
   askingPrice      Int
   revenue          Int
-  revenuePeriod    String
+  revenuePeriod    ListingRevenuePeriod @default(LEGACY_UNCLASSIFIED)
+  legacyRevenuePeriod String?
   businessName     String
   exactLocation    String
   contact          String
@@ -261,6 +271,7 @@ model ListingReview {
   createdAt  DateTime @default(now())
   risk       TeaserRiskReview?
   teaser     ListingPublicTeaser?
+  snapshot   ListingReviewSnapshot?
 
   @@id([listingId, revision])
   @@index([reviewerId])
@@ -292,4 +303,22 @@ model ListingPublicTeaser {
   revenueBand     ListingBand?
 
   @@unique([listingId, revision])
+}
+
+model ListingReviewSnapshot {
+  listingId                String
+  revision                 Int
+  review                   ListingReview @relation(fields: [listingId, revision], references: [listingId, revision], onDelete: Restrict)
+  candidateCategory        ListingCategory
+  candidateRegion          ListingRegion
+  candidateAskingPriceBand ListingBand
+  candidateRevenueBand     ListingBand
+  candidateRevenuePeriod   ListingRevenuePeriod
+  publicCategory           ListingCategory?
+  publicRegion             ListingRegion?
+  publicAskingPriceBand    ListingBand?
+  publicRevenueBand         ListingBand?
+  publicRevenuePeriod       ListingRevenuePeriod?
+
+  @@id([listingId, revision])
 }

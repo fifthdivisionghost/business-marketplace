@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { categories, regions } from "../../listing-options.ts";
+import { categories, regions, revenuePeriods, revenuePeriodLabels } from "../../listing-options.ts";
 
 type Item = {
   id: string;
   revision: number;
+  mutationVersion: number;
   status: string;
   saleStatus: string;
   category: string | null;
@@ -19,6 +20,7 @@ type Listing = Item & {
   reviews?: { revision: number; reason: string }[];
   askingPriceBand?: string;
   revenueBand?: string | null;
+  candidateRevenuePeriod?: keyof typeof revenuePeriodLabels;
 };
 
 type Mode = "seller" | "review";
@@ -26,7 +28,6 @@ const privateTextFields = [
   ["businessName", "Business name", 100, true],
   ["exactLocation", "Exact location", 300],
   ["contact", "Business contact", 100],
-  ["revenuePeriod", "Revenue reporting period", 100, true],
   ["operations", "Operations summary", 300, true],
   ["ownerInvolvement", "Owner involvement", 300],
   ["saleStructure", "Proposed sale structure", 300],
@@ -73,13 +74,21 @@ function DraftForm({ listing, save }: { listing?: Listing; save: (data: object) 
         <legend>Confidential business details</legend>
         <p><label>Indicative asking price (₹) <input name="askingPrice" type="number" min={500_000} max={5_000_000} required defaultValue={listing?.detail?.askingPrice} /></label></p>
         <p><label>Seller-reported revenue (₹) <input name="revenue" type="number" min={0} max={2_147_483_647} required defaultValue={listing?.detail?.revenue} /></label></p>
+        <p><label>Revenue reporting period <select name="revenuePeriod" required defaultValue={
+          listing?.detail?.revenuePeriod === "LEGACY_UNCLASSIFIED" ? "" : listing?.detail?.revenuePeriod ?? ""
+        }>
+          <option value="" disabled>Select the period</option>
+          {revenuePeriods.map((period) => <option key={period} value={period}>{revenuePeriodLabels[period]}</option>)}
+        </select></label></p>
+        {listing?.detail?.legacyRevenuePeriod && <p>Previous period description (private): {listing.detail.legacyRevenuePeriod}</p>}
+        <p>Only a reported full-year amount is eligible for a public revenue band. Shorter periods are excluded from the public teaser.</p>
         {privateTextFields.map(([name, label, maxLength, required]) => (
           <p key={name}><label htmlFor={name}>{label}</label>{" "}
             <textarea id={name} name={name} maxLength={maxLength} required={required} defaultValue={listing?.detail?.[name]} />
           </p>
         ))}
       </fieldset>
-      <button type="submit">{listing ? "Save new revision" : "Create draft"}</button>
+      <button type="submit">{listing?.status === "PUBLISHED" ? "Withdraw teaser and save new draft" : listing ? "Save new revision" : "Create draft"}</button>
     </form>
   );
 }
@@ -162,7 +171,7 @@ export function ListingWorkspace() {
 
   function change(action: string, extra: object = {}) {
     if (!mode) return;
-    const payload = listing ? { ...extra, id: listing.id, revision: listing.revision } : extra;
+    const payload = listing ? { ...extra, id: listing.id, revision: listing.revision, mutationVersion: listing.mutationVersion } : extra;
     void run(async () => {
       const result = await request<Item>(action, undefined, payload);
       setListing(undefined);
@@ -202,6 +211,7 @@ export function ListingWorkspace() {
               <dl>
                 <dt>Indicative asking price (₹)</dt><dd>{listing.detail.askingPrice}</dd>
                 <dt>Seller-reported revenue (₹)</dt><dd>{listing.detail.revenue}</dd>
+                <dt>Revenue reporting period</dt><dd>{revenuePeriodLabels[listing.detail.revenuePeriod as keyof typeof revenuePeriodLabels]}</dd>
                 {privateTextFields.map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{listing.detail?.[key] || "—"}</dd></div>)}
               </dl>
             </section>}
@@ -210,8 +220,12 @@ export function ListingWorkspace() {
           {listing.status === "PUBLISHED" && <button onClick={() => change("sold")}>Mark sold and archive</button>}
         </>}
         {mode === "review" && <>
-          <p>{listing.category ?? "Category suppressed"} · {listing.region ?? "Region suppressed"} · Indicative price {listing.askingPriceBand} · Seller-reported revenue {listing.revenueBand ?? "suppressed"}</p>
-          {listing.status === "SUBMITTED" && <ReviewForm act={change} />}
+          <p>{listing.category ?? "Category suppressed"} · {listing.region ?? "Region suppressed"} · Indicative price {listing.askingPriceBand} · Seller-reported revenue {listing.revenueBand ?? "suppressed"}
+            {listing.candidateRevenuePeriod && ` · Reported period: ${revenuePeriodLabels[listing.candidateRevenuePeriod]}`}</p>
+          {listing.status === "SUBMITTED" && <>
+            {listing.candidateRevenuePeriod !== "ANNUAL" && <p>This reporting period is excluded from the public teaser.</p>}
+            <ReviewForm act={change} />
+          </>}
           {listing.status === "APPROVED" && <button onClick={() => change("publish")}>Publish approved teaser</button>}
           <button onClick={() => change("suspend")}>Suspend listing</button>
         </>}

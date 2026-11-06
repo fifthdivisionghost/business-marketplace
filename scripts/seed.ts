@@ -24,7 +24,7 @@ try {
     });
     const { candidate, detail } = splitDraft({
       category: "SERVICES", region: "WEST", askingPrice: 1_500_000, revenue: 2_400_000,
-      revenuePeriod: "Fictional FY 2025", businessName: "Fictional Demo Services",
+      revenuePeriod: "ANNUAL", businessName: "Fictional Demo Services",
       exactLocation: "", contact: "", operations: "Fictional repair service with a small team.",
       ownerInvolvement: "Fictional full-time owner", saleStructure: "Illustrative asset sale",
       obligations: "", saleReason: "Illustrative retirement", evidence: "", suppliers: "", customers: "",

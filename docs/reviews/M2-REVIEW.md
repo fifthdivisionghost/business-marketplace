@@ -49,3 +49,34 @@ The first full development run reported 20 passed and three browser launch failu
 The CSRF inventory covers `create`, `edit`, `submit`, `approve`, `reject`, `publish`, `suspend`, `archive` and `sold`. Each denies a forged Origin, cross-site Fetch Metadata and missing CSRF header. GET on each action is nonmutating. M3 discovery, public filtering, human re-identification review and later milestone integrations were outside this verification.
 
 The private draft PR contains the milestone diff, commit hash and changed files.
+
+## M2 adversarial remediation
+
+Independent review of `dbfad799` identified five issues. The following regression tests were added first in [the HTTP/PostgreSQL suite](../../tests/integration/auth.test.ts). The unchanged application ran with the original four migrations on disposable PostgreSQL 18.6 and Mailpit, using Node 26.8.1, npm 11.19.0 and the same pinned Chromium shell as the original review.
+
+`npm test -- tests/integration/auth.test.ts -t 'M2 adversarial remediation'` reported **5 failed, 1 passed, 19 filtered out**. The revoked-cookie and HTML/RSC scenario already passed. The other five failures reached the behavior under test.
+
+| Finding | Observed red behavior | Remediation and green evidence |
+| --- | --- | --- |
+| Shared-pool starvation | Ten advisory-lock waiters. M1 revocation returned HTTP 503 at 5,053 ms. Twelve authenticated and four anonymous listing writes returned 503. The burst completed at 15,083 ms. | Listing POST rejects requests without a session cookie before acquiring the lock and runs the final Better Auth lookup using the same PostgreSQL transaction. Both final suites observed ten waiters, twelve successful writes and four 401s. Revocation returned 200 at 158 ms in development and 106 ms in production mode. The test checks a five-second ceiling derived from the existing transaction acquisition limit, then checks that the original target cookie is denied. |
+| Stale draft withdrawal | A draft edit with its original version returned 200 after the same content revision was published. | PostgreSQL atomically checks expected revision, mutation version and current state. Every successful change advances the mutation version. The stale edit returns 409 and leaves the teaser live. Current-version withdrawal succeeds. Edit versus archive and publish versus archive each produce one success and one conflict. |
+| Revenue period ambiguity | The reviewer received a band without any reporting-period semantics. | The owner and reviewer use controlled periods. A reported full-year amount can appear with an annual label. Monthly and other partial amounts yield null public band and period. There is no extrapolation. |
+| Historical review projection | The MFA history request returned 404 after withdrawal and edit. | The review transaction persists an immutable coarse candidate and effective projection. An eligible non-owner administrator can recover the decision, checklist and exact approved coarse values from the history route after an edit. The runtime role cannot update or delete the snapshot. |
+| Stale public marker | The public route returned 200 when the current listing revision was advanced past its teaser. | One parameterized database query checks listing state, current revision, review decision, completed risk review, immutable snapshot and seller eligibility. The public endpoint returns 404 for both a mismatched historical marker and a missing risk review. |
+
+The additive [migration](../../prisma/migrations/20261106010000_m2_review_hardening/migration.sql) applied over the populated red-test database. It reset two approved listings and one published listing to draft, wrote three reset audit records, removed all old publication markers and retained all six legacy period descriptions privately. It preserves old review records. Exact candidate snapshots can only be guaranteed for reviews created after this change. Older free-text periods are classified as legacy until the seller supplies a controlled period.
+
+| Final command | Observed result |
+| --- | --- |
+| `npm run db:generate` | Pinned Prisma 7.10.1 client generated |
+| `npm run db:migrate` and `npm run db:status` | Upgrade from four applied migrations succeeded on populated data. Separate empty database accepted all five migrations. Both databases up to date |
+| `node node_modules/prisma/build/index.js migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code` | No drift on either database |
+| `npm test -- tests/integration/auth.test.ts -t 'M2 adversarial remediation\|M2 listings'` | 11 passed and 14 filtered out |
+| `npm test -- --disableConsoleIntercept` | **29 passed across 3 files**, including 11 M2 cases, 15 M1 integration/regression cases and 3 unit tests |
+| `npm run lint` and `npm run typecheck` | Exit 0 |
+| `NEXT_TELEMETRY_DISABLED=1 npm run build` after moving aside `.next` | Exit 0. Fresh Next.js 16.4.5 build |
+| `M1_TEST_PRODUCTION=1 npm test -- --disableConsoleIntercept` | **29 passed across 3 files**, zero skipped. Includes authenticated HTML and RSC marker checks |
+| `npm audit --json` and `npm audit signatures` | Zero reported advisories. Verified 338 registry signatures and 135 attestations |
+| `git diff --check` and baseline acceptance-ID comparison | Clean. All 99 IDs preserved in order |
+
+The integration commands used the existing Compose configuration in a disposable project named `marketplace-m2-rem`, with private loopback endpoints on ports 25432, 21025 and 28025 and `PLAYWRIGHT_BROWSERS_PATH=/tmp/bm-m2-playwright`. No persistent repository environment configuration changed. Local burst timings verify the specific pool regression. Production capacity and M3 re-identification evidence remain open. Human review of the private draft remains pending. M3 has not started.

@@ -79,3 +79,9 @@ R07 is mitigated at the M2 read and publication paths by separate persistence, a
 R15 is covered for the nine listing mutations by direct-request Origin, CSRF and Fetch Metadata tests. Only the owner can fetch confidential listing details. The local MFA reviewer works from the candidate teaser. Authorized owners can retain details they received in their browser. The runtime DB role can access confidential storage, so database access and backups require separate operational protection.
 
 R21 is addressed in the listing workspace and teaser through indicative asking prices and explicit seller-reported revenue disclosure. Seller-supplied figures and evidence descriptions can still be incomplete or inaccurate. File evidence handling remains deferred to M5a and M5b. The shared M1 auth/write lock also serializes listing writes in this private preview and requires capacity review before public use.
+
+### M2 adversarial remediation
+
+R01 and R15 now cover real listing contention with M1 session revocation, revoked listing cookies and direct HTTP mutations. The shared lock remains and production capacity is unmeasured. The local contention test uses the configured connection pool and a five-second revocation ceiling derived from the existing transaction acquisition limit.
+
+R07 now includes atomic lifecycle versioning, immutable coarse review snapshots, a current-revision public predicate, and production HTML/RSC marker regressions. Existing unclassified data is handled conservatively and requires fresh approval where previously approved or published. The M3 human re-identification review remains due. R21 now limits public revenue to a seller-reported full-year band and excludes extrapolation of shorter reporting periods.
