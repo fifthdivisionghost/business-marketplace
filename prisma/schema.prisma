@@ -1,0 +1,153 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id               String      @id
+  name             String
+  email            String      @unique
+  emailVerified    Boolean     @default(false)
+  image            String?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+  twoFactorEnabled Boolean     @default(false)
+  suspendedAt      DateTime?
+  sellerBlockedAt  DateTime?
+  roles            UserRole[]
+  enrollment       AdminEnrollment?
+  mfaBudget        MfaBudget?
+  consumedTotps    ConsumedTotp[]
+  sessions         Session[]
+  accounts         Account[]
+  twoFactor        TwoFactor?
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  mfaProof  MfaProof?
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Account {
+  id                     String    @id
+  accountId              String
+  providerId             String
+  userId                 String
+  user                   User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken            String?
+  refreshToken           String?
+  idToken                String?
+  accessTokenExpiresAt   DateTime?
+  refreshTokenExpiresAt  DateTime?
+  scope                  String?
+  password               String?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+}
+
+model TwoFactor {
+  id                      String    @id
+  secret                  String
+  backupCodes             String
+  userId                  String    @unique
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verified                Boolean   @default(true)
+  failedVerificationCount Int      @default(0)
+  lockedUntil             DateTime?
+}
+
+enum Role {
+  BUYER
+  SELLER
+  ADMIN
+}
+
+model UserRole {
+  userId String
+  role   Role
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, role])
+}
+
+model AdminEnrollment {
+  userId    String    @id
+  digest    String
+  expiresAt DateTime
+  sessionId String?
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model MfaBudget {
+  userId         String    @id
+  attempts       Int
+  resetsAt       DateTime
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model MfaProof {
+  sessionId String   @id
+  method    String
+  checkedAt DateTime @default(now())
+  session   Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+}
+
+model AuditEvent {
+  id        String   @id @default(uuid())
+  kind      String
+  actorId   String
+  subjectId String
+  createdAt DateTime @default(now())
+
+  @@index([subjectId, createdAt])
+}
+
+model ConsumedTotp {
+  userId    String
+  digest    String
+  expiresAt DateTime
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, digest])
+  @@index([expiresAt])
+}
+
+model SignInIntent {
+  tokenDigest   String   @id
+  browserDigest String
+  email         String
+  expiresAt     DateTime
+
+  @@index([email])
+  @@index([expiresAt])
+}

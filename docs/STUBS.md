@@ -1,10 +1,10 @@
 # Unimplemented scope and boundaries
 
-M0 documentation only. **No application, integration, test or stub endpoint exists.** All acceptance tests are NOT WRITTEN. This list documents absent work; it does not simulate working behavior. M1 requires explicit approval and prerequisite resolution.
+M0 is conditionally approved. M1 provides a private authentication foundation and is pending human review. See the [M1 review package](reviews/M1-REVIEW.md) for implemented scope and evidence.
 
 | Planned stage | Absent capability / future verification |
 | --- | --- |
-| M1 | Next/TypeScript foundation, package pins/lockfile, PostgreSQL/Prisma schema/migrations/seeds, local Compose and Mailpit, login, DB sessions, roles, suspension/revocation, per-method admin MFA, recovery and operator bootstrap |
+| M1 boundary | Local-only administrator and email access. No automated reset for a lost mailbox, exhausted recovery codes or abandoned enrollment. No production email provider, public endpoint or production administrator activation. |
 | M2 | Seller onboarding/lifecycle, confidential detail, approved public teaser split, manual confidentiality review and fictional demo seeds |
 | M3 | Banded discovery, filtering/sorting/pagination, empty/error/responsive views and actual leakage/re-identification checks |
 | M4 | Immutable NDA artifacts/acceptances, scoped seller grants, expiry/revocation/supersession and reusable authorization |
@@ -13,7 +13,7 @@ M0 documentation only. **No application, integration, test or stub endpoint exis
 | M6 | Unique buyer-listing inquiries, paginated messaging, moderation read auditing, disclosed contact controls, deal state/history |
 | M7 | PostgreSQL distributed limits, privacy/consent/export/deletion with approved retention, idempotency, production email, deployment sizing, monitoring/alerts/incident response and exercised backups/restore |
 
-Every email path is unimplemented: passwordless/magic-link delivery, access-request and approval notifications, privacy-request correspondence, plus any selected auth/security/recovery notifications. Mailpit is proposed locally; production provider, retries and failure reporting remain undecided. Never fake delivery or log tokens/links.
+Magic-link mail is delivered to local Mailpit. Access-request and approval notifications, privacy correspondence and auth/security notifications remain unimplemented. Production provider, delivery retry and operational failure reporting remain open.
 
 Deferred beyond Starter MVP: Professional tier interfaces/workflows; seller teams, broker delegation and organization membership; native apps; per-buyer watermarks. Segment remains modeled for later extension, but no Professional permissions are designed.
 

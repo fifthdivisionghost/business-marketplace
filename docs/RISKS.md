@@ -46,3 +46,28 @@ Counsel review must cover applicability, notices/consent, NDA text and e-accepta
 Approval reference: Founder's explicit conditional M0 decisions in this task on 5 November 2026; see PLAN for accepted source/daemon evidence and the full exception register. E01 was rejected because access is now available. E01-R is a timing-only exception owned by **Founder**, with **engineering responsible for providing evidence**, due **before M5a or any earlier storage use**. It does not waive M1 prerequisites or storage security requirements. There is no approved storage selection and no silent extension if evidence is incomplete.
 
 Engineering must close D04 before implementing affected admin flows or stop if no secure supported design exists. Exact dependency pins, full dependency-tree security audit, real integration tests and all M1 acceptance criteria are due before the M1 review gate. Founder owns provisional D05; qualified counsel must review before M4, with engineering responsible for final authorization/audit design and tests. Legal evidence, real founder-led interviews and manual teaser-review evidence remain separate human obligations at their assigned milestones. All 99 permanent acceptance IDs, requirements and security intent are unchanged. This task stops after the documentation PR; M1 has not started.
+
+
+## M1 prerequisite recheck — 5 November 2026
+
+M1 is now explicitly authorized by the user's new instruction, but is **BLOCKED**, not accepted. Current runtime differs from the accepted M0 environment. R04 has a renewed essential-toolchain access blocker: Prisma 7.10.1 generation cannot fetch its official schema-engine SHA-256 checksum from `binaries.prisma.sh` (HTTP/proxy 403). No checksum/TLS bypass or environment change was attempted. Source/registry access and Docker work; PostgreSQL/Mailpit prerequisite probes passed, but no migration/auth integration ran. See [M1 prerequisite/security report](reviews/M1-PREREQUISITE-REVIEW.md) and PLAN for exact evidence and unblock steps.
+
+R02/D04 remains OPEN. Release-matched documentation/source and installed declarations support a proposed magic-link + session-bound TOTP/recovery proof design; runtime/API/Prisma compatibility and every actual denial path remain unverified. Source inspection also found that existing-session MFA verification lacks the plugin's sign-in attempt budget: application DB-backed throttling would be mandatory. No secure production-ready architecture or impossible-API conclusion is claimed.
+
+R05 remains OPEN. Exploratory full-tree npm audit reported **10 moderate findings**, no high/critical, rooted in minimatch GHSA-g3hv-75wg-m249 and the ESLint/typescript-eslint development chain. No vulnerable version is declared safe; remediation and complete frozen-lockfile checks remain due. No exploratory package pins/lockfile or unverified authentication scaffold are part of the blocker commit. R01/R03/R06/R15/R19 remain unmitigated; acceptance statuses are unchanged. No M2 implementation exists.
+
+## macOS prerequisite recheck — 5 November 2026
+
+R04's Prisma checksum and generation blocker cleared on this Mac. The earlier cloud egress restriction was not changed. The Docker daemon is the current STOP blocker, so PostgreSQL migrations, auth email and real authentication checks remain unavailable. See the [local results](reviews/M1-PREREQUISITE-REVIEW.md#macos-prerequisite-recheck--5-november-2026).
+
+R05 remains open. The limited Prisma and Better Auth probe audited 175 packages with zero advisories and verified 175 registry signatures and 69 attestations. The temporary tree excludes the prior ESLint chain and does not resolve those findings. A complete audit against the project's eventual lockfile remains due. R02/D04 and R01/R03/R06/R15/R19 remain open pending real application and database evidence.
+
+## M1 local implementation and review
+
+R01, R02/D04, R03, R06, R15 and R19 have local implementation and executed evidence. The M1 review records request-path denials, admin MFA and recovery tests, DB-backed privilege changes, protected logs, production-build cookie/CSP checks and local email delivery. This evidence is pending human review. R04's local prerequisites are resolved. R05's identified tooling advisory was remediated and the full npm audit is clear for the pinned tree. Repeat audits at later milestones. [M1 review](reviews/M1-REVIEW.md)
+
+R02 and R06 remain relevant to production administrator activation. The local operator model, separate ticket delivery and supervised account-loss procedure require deployment review. External admin access stays disabled. R15 regression requirements and R16 public abuse controls remain due. The shared PostgreSQL auth-write lock simplifies local ordering and requires capacity review before public use. R19 production delivery and the later notification paths remain open. R22's Founder-led interviews remain pending.
+
+## M1 adversarial review follow-up
+
+R01, R02/D04, R06 and R15 are covered by the remediation for pre-MFA cookie reuse, cross-browser magic-link redemption, overlapping TOTP replay and outstanding links after revocation. The migration revokes existing administrator sessions. Outstanding links issued by the earlier implementation require reissuance. Production administrator activation, production email and public abuse controls remain open. Keep the preview private and obtain human review before crossing M1. [Remediation and verification](reviews/M1-REMEDIATION.md)
