@@ -4,7 +4,7 @@ India-first marketplace foundation for operating businesses with indicative aski
 
 ## Run M1 locally
 
-Use Node 26.8.1 and npm 11.19.0 with a running Docker daemon and Compose. The PostgreSQL and Mailpit images are pinned by digest. In Docker Desktop installations where the CLI is missing from `PATH`, use the CLI from the app bundle and add its `Contents/Resources/bin` directory to the command's `PATH` so it can find the credential helper.
+Use Node 26.13.0 and npm 11.19.0 with a running Docker daemon and Compose. The PostgreSQL and Mailpit images are pinned by digest. In Docker Desktop installations where the CLI is missing from `PATH`, use the CLI from the app bundle and add its `Contents/Resources/bin` directory to the command's `PATH` so it can find the credential helper.
 
 Create separate mode-0600 files for the application and the local database operator using the variable list in [.env.example](.env.example). Set independent high-entropy hex values for the two database passwords and the Better Auth secret. Put `DATABASE_URL`, `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM` and the optional `APP_LOCAL_ADMIN` in `.env`. Put the two Compose passwords and `OPERATOR_DATABASE_URL` in `.env.operator`. The app process needs only the `marketplace_app` credentials. Never give it the operator URL or enrollment ticket.
 
@@ -44,3 +44,9 @@ npm audit signatures
 ```
 
 The browser test uses Playwright's pinned Chromium. `M1_TEST_PRODUCTION=1` runs the suite against the compiled Next.js server and asserts Secure cookies and the production CSP. The application binds to loopback for both `npm run dev` and `npm start`. The [M1 review package](docs/reviews/M1-REVIEW.md) records test evidence and remaining release gates.
+
+## M2 seller listings
+
+After enabling the seller role from the account page, open the listing workspace to create and submit a Starter listing. Use the local administrator workflow above to enroll and verify MFA before opening the review queue. An administrator reviews the controlled candidate, may suppress fields or reject it, then publishes the approved revision in a separate action. An approved and published teaser is available by ID at `/api/listings/public?id=<id>` on the private preview.
+
+The M2 tests run with the same disposable database and test commands as M1. See the [M2 review package](docs/reviews/M2-REVIEW.md) for setup, transition rules and evidence.

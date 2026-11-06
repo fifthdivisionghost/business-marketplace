@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { execFileSync, spawn } from "node:child_process";
 import { get as rawGet } from "node:http";
 import { setTimeout as delay } from "node:timers/promises";
@@ -481,4 +481,520 @@ describe("real HTTP / PostgreSQL / Mailpit", () => {
       expect(log.some((line) => line.includes(sensitive)) || JSON.stringify(audit).includes(sensitive)).toBe(false);
     }
   }, 30_000);
+});
+
+const listingPath = "/api/listings/";
+const privateMarker = "fictional-private-customer-8219";
+const listingDraft = {
+  category: "SERVICES", region: "WEST", askingPrice: 1_234_567, revenue: 2_345_678,
+  revenuePeriod: "ANNUAL", businessName: "Fictional Example Business",
+  exactLocation: "Fictional Lane 123", contact: "owner@example.test",
+  operations: "Owner manages a small fictional team", ownerInvolvement: "Full time",
+  saleStructure: "Proposed asset sale", obligations: "Seller reports equipment lease",
+  saleReason: "Private family reasons", evidence: "Seller reports invoices",
+  suppliers: "Fictional supplier", customers: privateMarker, ownerIdentity: "Fictional owner",
+  liabilities: "Seller reports a lease", contracts: "Fictional lease",
+};
+
+function listingGet(action: string, id?: string, cookie?: string) {
+  return fetch(origin + listingPath + action + (id ? `?id=${id}` : ""), { headers: cookie ? { cookie } : undefined });
+}
+
+function listingPost(action: string, body: object, cookie?: string, extra: Record<string, string> = {}) {
+  return fetch(origin + listingPath + action, {
+    method: "POST", headers: { ...validHeaders, ...(cookie ? { cookie } : {}), ...extra },
+    body: JSON.stringify(body),
+  });
+}
+
+async function listingSeller() {
+  const seller = await login();
+  expect((await post("enable-seller", {}, seller.cookie)).status).toBe(200);
+  return seller;
+}
+
+async function createListing(seller: Account) {
+  const response = await listingPost("create", {
+    ...listingDraft, status: "PUBLISHED", verified: true, sellerId: "forged",
+  }, seller.cookie);
+  expect(response.status).toBe(201);
+  const listing = await response.json();
+  expect(listing.status).toBe("DRAFT");
+  expect(listing.verified).toBeUndefined();
+  return listing.id as string;
+}
+
+async function proveListingAdmin(account: Account) {
+  const ticket = randomBytes(32).toString("hex");
+  await db.adminEnrollment.create({ data: {
+    userId: account.id, digest: createHash("sha256").update(ticket).digest("hex"),
+    expiresAt: new Date(Date.now() + 60_000),
+  } });
+  const response = await post("mfa-enroll", { ticket }, account.cookie);
+  expect(response.status).toBe(200);
+  const { totpURI } = await response.json() as { totpURI: string };
+  const secret = new URL(totpURI).searchParams.get("secret");
+  if (!secret) throw new Error("Missing enrollment secret");
+  const code = await createOTP(base32.decode(secret)).hotp(Math.floor(Date.now() / 30_000));
+  const factor = await post("mfa-verify", { code }, account.cookie);
+  expect(factor.status).toBe(200);
+  account.cookie = sessionCookie(factor);
+}
+
+describe("M2 listings over real HTTP and PostgreSQL", () => {
+  test("seller-own-listing, starter-only, private-detail-model and current authorization", async () => {
+    const seller = await listingSeller();
+    const outsider = await listingSeller();
+    const buyer = await login();
+    expect((await listingPost("create", listingDraft)).status).toBe(401);
+    expect((await listingPost("create", listingDraft, buyer.cookie)).status).toBe(403);
+    for (const askingPrice of [499_999, 5_000_001, 500_000.1]) {
+      expect((await listingPost("create", { ...listingDraft, askingPrice }, seller.cookie)).status).toBe(400);
+    }
+    const id = await createListing(seller);
+    const own = await listingGet("owner", id, seller.cookie);
+    expect(own.headers.get("cache-control")).toBe("no-store");
+    expect(await own.json()).toMatchObject({ detail: { customers: privateMarker, askingPrice: 1_234_567 } });
+    expect((await listingGet("owner", id, outsider.cookie)).status).toBe(404);
+    expect((await listingGet("owner", id, buyer.cookie)).status).toBe(403);
+    expect((await listingPost("publish", { id, revision: 1, mutationVersion: 1 }, buyer.cookie)).status).toBe(403);
+    expect((await listingGet("owner", id)).status).toBe(401);
+    expect((await listingPost("edit", { id, revision: 1, mutationVersion: 1, ...listingDraft }, outsider.cookie)).status).toBe(404);
+    expect(await db.listingConfidentialDetail.findUnique({ where: { listingId: id } })).toMatchObject({
+      businessName: listingDraft.businessName, revenue: listingDraft.revenue, evidence: listingDraft.evidence,
+      customers: listingDraft.customers, contracts: listingDraft.contracts, saleReason: listingDraft.saleReason,
+    });
+    expect(await db.businessListing.findUnique({ where: { id } })).toMatchObject({
+      sellerId: seller.id, segment: "STARTER", askingPriceBand: "FROM_10L", revenueBand: "FROM_10L",
+    });
+    const edits = await Promise.all([1, 2].map(() => listingPost("edit", { id, revision: 1, mutationVersion: 1, ...listingDraft }, seller.cookie)));
+    expect(edits.map((r) => r.status).sort()).toEqual([200, 409]);
+    await db.userRole.delete({ where: { userId_role: { userId: seller.id, role: "SELLER" } } });
+    expect((await listingGet("owner", id, seller.cookie)).status).toBe(403);
+    expect((await listingPost("submit", { id, revision: 1, mutationVersion: 1 }, seller.cookie)).status).toBe(403);
+    await db.user.update({ where: { id: seller.id }, data: { suspendedAt: new Date() } });
+    expect((await listingGet("owner", id, seller.cookie)).status).toBe(401);
+  }, 30_000);
+
+  test("manual-risk-review, only-approved-public, no-self-approval and safe revisions", async () => {
+    const seller = await listingSeller();
+    const admin = await login();
+    await grantAdmin(admin);
+    await grantAdmin(seller);
+    const id = await createListing(seller);
+    const first = { id, revision: 1, mutationVersion: 1 };
+    const submitted = { ...first, mutationVersion: 2 };
+    const review = { ...submitted, checklist: { identifiers: true, combination: true, financialBands: true },
+      suppressCategory: false, suppressRegion: true, suppressRevenue: true, residualRisk: "Broad region suppressed." };
+    expect((await listingGet("public", id)).status).toBe(404);
+    expect((await listingPost("submit", first, seller.cookie)).status).toBe(200);
+    expect((await listingGet("review", id, admin.cookie)).status).toBe(403);
+    expect((await listingGet("queue", undefined, admin.cookie)).status).toBe(403);
+    for (const action of ["approve", "reject", "publish", "suspend"]) {
+      expect((await listingPost(action, review, admin.cookie)).status, action).toBe(403);
+    }
+    await proveListingAdmin(admin);
+    await proveListingAdmin(seller);
+    expect((await listingPost("approve", review, seller.cookie)).status).toBe(403);
+    expect((await listingPost("publish", first, seller.cookie)).status).toBe(403);
+    expect((await listingPost("publish", submitted, admin.cookie)).status).toBe(409);
+    expect((await listingPost("approve", { ...review, checklist: {} }, admin.cookie)).status).toBe(400);
+    expect((await listingGet("owner", id, admin.cookie)).status).toBe(403);
+    const candidate = await listingGet("review", id, admin.cookie);
+    expect(candidate.status).toBe(200);
+    expect(await candidate.text()).not.toContain(privateMarker);
+    expect((await listingPost("reject", { ...submitted, reason: "Generalize identifying combinations." }, admin.cookie)).status).toBe(200);
+    expect((await listingGet("public", id)).status).toBe(404);
+    expect((await listingPost("submit", { ...first, mutationVersion: 3 }, seller.cookie)).status).toBe(409);
+    expect((await listingPost("edit", { ...first, mutationVersion: 3, ...listingDraft }, seller.cookie)).status).toBe(200);
+    expect((await listingPost("submit", { id, revision: 2, mutationVersion: 4 }, seller.cookie)).status).toBe(200);
+    expect((await listingPost("approve", { ...review, mutationVersion: 5 }, admin.cookie)).status).toBe(409);
+    const nextReview = { ...review, revision: 2, mutationVersion: 5, summary: privateMarker };
+    const concurrent = await Promise.all([1, 2].map(() => listingPost("approve", nextReview, admin.cookie)));
+    expect(concurrent.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(await db.listingReview.count({ where: { listingId: id } })).toBe(2);
+    expect(await db.teaserRiskReview.findUnique({ where: { listingId_revision: { listingId: id, revision: 2 } } }))
+      .toMatchObject({ combination: true, suppressRegion: true, suppressRevenue: true, residualRisk: review.residualRisk });
+    expect((await listingGet("public", id)).status).toBe(404);
+    expect((await listingPost("publish", { id, revision: 2, mutationVersion: 6 }, admin.cookie)).status).toBe(200);
+    const teaser = await listingGet("public", id);
+    expect(teaser.status).toBe(200);
+    expect(teaser.headers.get("cache-control")).toBe("no-store");
+    const body = await teaser.json();
+    expect(Object.keys(body).sort()).toEqual([
+      "askingPriceBand", "category", "fictional", "id", "region", "revenueBand", "revenuePeriod", "status", "summary",
+    ]);
+    expect(body).toMatchObject({ id, status: "PUBLISHED", region: null, revenueBand: null, askingPriceBand: "₹10L–<₹25L" });
+    expect(JSON.stringify(body)).not.toMatch(/fictional-private|1234567|2345678|@example.test/i);
+    await db.user.update({ where: { id: seller.id }, data: { suspendedAt: new Date() } });
+    expect((await listingGet("public", id)).status).toBe(404);
+    expect((await listingGet("owner", id, seller.cookie)).status).toBe(401);
+    expect((await listingPost("archive", { id, revision: 2, mutationVersion: 7 }, seller.cookie)).status).toBe(401);
+    await db.user.update({ where: { id: seller.id }, data: { suspendedAt: null } });
+    expect((await listingPost("edit", { id, revision: 2, mutationVersion: 7, ...listingDraft }, seller.cookie)).status).toBe(200);
+    expect((await listingGet("public", id)).status).toBe(404);
+    for (const finalAction of ["sold", "suspend", "archive"]) {
+      const listingId = await createListing(seller);
+      const version = { id: listingId, revision: 1, mutationVersion: 1 };
+      expect((await listingPost("submit", version, seller.cookie)).status).toBe(200);
+      expect((await listingPost("approve", { ...review, ...version, mutationVersion: 2 }, admin.cookie)).status).toBe(200);
+      expect((await listingPost("publish", { ...version, mutationVersion: 3 }, admin.cookie)).status).toBe(200);
+      expect((await listingGet("public", listingId)).status).toBe(200);
+      const result = await listingPost(finalAction, { ...version, mutationVersion: 4 }, finalAction === "suspend" ? admin.cookie : seller.cookie);
+      expect(result.status).toBe(200);
+      expect(await result.json()).toMatchObject({
+        status: finalAction === "suspend" ? "SUSPENDED" : "ARCHIVED",
+        saleStatus: finalAction === "sold" ? "SOLD" : "AVAILABLE",
+      });
+      expect((await listingGet("public", listingId)).status).toBe(404);
+      expect((await listingPost("publish", { ...version, mutationVersion: 5 }, admin.cookie)).status).toBe(409);
+    }
+    await db.userRole.delete({ where: { userId_role: { userId: admin.id, role: "ADMIN" } } });
+    expect((await listingGet("review", id, admin.cookie)).status).toBe(403);
+    const html = await fetch(origin + "/listings");
+    expect(html.headers.get("cache-control")).toContain("no-store");
+    const page = await html.text();
+    expect(page).toContain("Revenue is seller-reported");
+    expect(page).not.toMatch(/fictional-private-customer|Fictional Lane|1234567|2345678/);
+    expect(log.join("")).not.toContain(privateMarker);
+  }, 45_000);
+
+  test("seller workspace loads confidential fields only after authorized interaction", async () => {
+    const browser = await chromium.launch();
+    try {
+      const context = await browser.newContext();
+      const send = (path: string, data: object) =>
+        context.request.post(origin + path, { headers: validHeaders, data });
+      const { token } = await requestLink(address(), async (email) =>
+        (await send("/api/auth/request-link", { email })).status());
+      expect((await send("/api/auth/verify-link", { token })).status()).toBe(200);
+      expect((await send("/api/auth/enable-seller", {})).status()).toBe(200);
+      const created = await send(listingPath + "create", listingDraft);
+      expect(created.status()).toBe(201);
+      const { id } = await created.json() as { id: string };
+      const page = await context.newPage();
+      page.setDefaultTimeout(6_000);
+      await page.goto(origin + "/listings");
+      await page.getByRole("button", { name: "Seller listings" }).click();
+      await page.getByRole("button", { name: new RegExp(id.slice(0, 8)) }).click();
+      const customers = page.getByLabel("Customers", { exact: true });
+      expect(await customers.inputValue()).toBe(privateMarker);
+      await customers.fill("Updated fictional customers");
+      await page.getByRole("button", { name: "Save new revision" }).click();
+      await page.getByText("Listing saved. Status draft.").waitFor();
+      await page.getByRole("button", { name: new RegExp(id.slice(0, 8)) }).click();
+      expect(await customers.inputValue()).toBe("Updated fictional customers");
+      await page.getByRole("button", { name: "Submit for review" }).click();
+      await page.getByText("Listing saved. Status submitted.").waitFor();
+
+      const anonymous = await browser.newPage();
+      anonymous.setDefaultTimeout(6_000);
+      await anonymous.goto(origin + "/listings");
+      await anonymous.getByRole("button", { name: "Seller listings" }).click();
+      await anonymous.getByText("Request unavailable (HTTP 401).").waitFor();
+      expect(await anonymous.content()).not.toContain(privateMarker);
+    } finally {
+      await browser.close();
+    }
+  }, 30_000);
+
+  test("fictional-seeds remain labeled and unpublished on repeated seed", async () => {
+    const cli = ["scripts/seed.ts"];
+    for (let attempt = 0; attempt < 2; attempt++) {
+      expect(execFileSync(process.execPath, cli, { env: { ...process.env, NODE_ENV: "development" }, encoding: "utf8" }))
+        .toContain("Fictional demo account and unpublished listing seeded.");
+    }
+    const seed = await db.businessListing.findUniqueOrThrow({ where: { id: "a13d6f27-dd4e-42a9-a23f-f57e5c1a0001" } });
+    expect(seed).toMatchObject({ fictional: true, status: "DRAFT", segment: "STARTER" });
+    expect((await listingGet("public", seed.id)).status).toBe(404);
+    expect(() => execFileSync(process.execPath, cli, { env: { ...process.env, NODE_ENV: "production" }, stdio: "pipe" }))
+      .toThrow();
+  });
+
+  test("listing mutations enforce CSRF, Origin and Fetch Metadata on direct requests", async () => {
+    const seller = await listingSeller();
+    for (const action of ["create", "edit", "submit", "approve", "reject", "publish", "suspend", "archive", "sold"]) {
+      const invalidHeaders: Record<string, string>[] = [
+        { origin: "https://example.test" }, { "sec-fetch-site": "cross-site" }, { "x-marketplace-csrf": "" },
+      ];
+      for (const headers of invalidHeaders) {
+        expect((await listingPost(action, {}, seller.cookie, headers)).status, action).toBe(403);
+      }
+      expect((await listingGet(action, undefined, seller.cookie)).status, action).toBe(404);
+    }
+  }, 30_000);
+});
+
+const reviewChecklist = { identifiers: true, combination: true, financialBands: true };
+function listingVersion(id: string, mutationVersion: number, revision = 1) {
+  return { id, revision, mutationVersion };
+}
+
+async function reviewAdmin() {
+  const admin = await login();
+  await grantAdmin(admin);
+  await proveListingAdmin(admin);
+  return admin;
+}
+
+async function submitAndApprove(seller: Account, admin: Account, id: string) {
+  expect((await listingPost("submit", listingVersion(id, 1), seller.cookie)).status).toBe(200);
+  expect((await listingPost("approve", {
+    ...listingVersion(id, 2), checklist: reviewChecklist,
+    suppressCategory: false, suppressRegion: false, suppressRevenue: false, residualRisk: "Broad fields reviewed.",
+  }, admin.cookie)).status).toBe(200);
+}
+
+describe("M2 adversarial remediation", () => {
+  test("listing burst preserves M1 revocation under PostgreSQL pool contention", async () => {
+    const seller = await listingSeller();
+    const target = await listingSeller();
+    const admin = await reviewAdmin();
+    await createListing(seller); // Warm the route before measuring.
+    let acquired!: () => void;
+    let release!: () => void;
+    const ready = new Promise<void>((resolve) => { acquired = resolve; });
+    const barrier = new Promise<void>((resolve) => { release = resolve; });
+    const held = db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(825966, 1)::text`;
+      acquired();
+      await barrier;
+    }, { timeout: 12_000 });
+    await ready;
+    const start = performance.now();
+    const writes = Array.from({ length: 12 }, () => listingPost("create", listingDraft, seller.cookie));
+    const anonymous = Array.from({ length: 4 }, () => listingPost("create", listingDraft));
+    const revoke = post("admin-revoke", { userId: target.id }, admin.cookie)
+      .then((result) => ({ status: result.status, ms: Math.round(performance.now() - start) }));
+    let waiters = 0;
+    try {
+      while (performance.now() - start < 2500 && waiters < 4) {
+        const [row] = await db.$queryRaw<{ count: number }[]>`
+          SELECT count(*)::int AS count FROM pg_locks
+          WHERE locktype = 'advisory' AND classid = 825966 AND objid = 1 AND NOT granted
+        `;
+        waiters = row.count;
+        if (waiters < 4) await delay(25);
+      }
+    } finally {
+      release();
+      await held;
+    }
+    const [writesResult, anonymousResult, revocation] = await Promise.all([Promise.all(writes), Promise.all(anonymous), revoke]);
+    console.info("M2 pool contention", { waiters, revocation, burstMs: Math.round(performance.now() - start),
+      writes: writesResult.map((r) => r.status), anonymous: anonymousResult.map((r) => r.status) });
+    expect(waiters).toBeGreaterThanOrEqual(4);
+    expect(waiters).toBeLessThanOrEqual(5);
+    expect(revocation.status).toBe(200);
+    expect(revocation.ms).toBeLessThan(5_000);
+    expect(writesResult.map((r) => r.status)).toEqual(Array(12).fill(201));
+    expect(anonymousResult.map((r) => r.status)).toEqual(Array(4).fill(401));
+    expect((await listingGet("mine", undefined, target.cookie)).status).toBe(401);
+  }, 40_000);
+
+  test("stale draft edit cannot withdraw a newly published revision", async () => {
+    const seller = await listingSeller();
+    const admin = await reviewAdmin();
+    const id = await createListing(seller);
+    await submitAndApprove(seller, admin, id);
+    expect((await listingPost("publish", listingVersion(id, 3), admin.cookie)).status).toBe(200);
+    expect((await listingPost("edit", { ...listingDraft, ...listingVersion(id, 1) }, seller.cookie)).status).toBe(409);
+    expect((await listingGet("public", id)).status).toBe(200);
+    const current = listingVersion(id, 4);
+    const results = await Promise.all([
+      listingPost("edit", { ...listingDraft, ...current }, seller.cookie),
+      listingPost("archive", current, seller.cookie),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect((await listingGet("public", id)).status).toBe(404);
+    const another = await createListing(seller);
+    await submitAndApprove(seller, admin, another);
+    const publishRace = await Promise.all([
+      listingPost("publish", listingVersion(another, 3), admin.cookie),
+      listingPost("archive", listingVersion(another, 3), seller.cookie),
+    ]);
+    expect(publishRace.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect((await listingGet("public", another)).status).toBe(publishRace[0].ok ? 200 : 404);
+    const explicitEdit = await createListing(seller);
+    await submitAndApprove(seller, admin, explicitEdit);
+    expect((await listingPost("publish", listingVersion(explicitEdit, 3), admin.cookie)).status).toBe(200);
+    expect((await listingPost("edit", { ...listingDraft, ...listingVersion(explicitEdit, 4) }, seller.cookie)).status).toBe(200);
+    expect((await listingGet("public", explicitEdit)).status).toBe(404);
+  }, 30_000);
+
+  test("review and public teaser distinguish annual revenue from shorter periods", async () => {
+    const seller = await listingSeller();
+    const admin = await reviewAdmin();
+    for (const revenuePeriod of ["ANNUAL", "MONTHLY", "PARTIAL"]) {
+      const created = await listingPost("create", { ...listingDraft, revenuePeriod }, seller.cookie);
+      expect(created.status).toBe(201);
+      const { id } = await created.json();
+      await submitAndApprove(seller, admin, id);
+      expect(await listingGet("review", id, admin.cookie).then((r) => r.json())).toMatchObject({
+        candidateRevenuePeriod: revenuePeriod,
+      });
+      expect((await listingPost("publish", listingVersion(id, 3), admin.cookie)).status).toBe(200);
+      const publicResult = await listingGet("public", id);
+      expect(publicResult.status).toBe(200);
+      expect(await publicResult.json()).toMatchObject(revenuePeriod === "ANNUAL"
+        ? { revenuePeriod, revenueBand: "₹10L–<₹25L" }
+        : { revenuePeriod: null, revenueBand: null });
+    }
+  }, 30_000);
+
+  test("MFA review history preserves the coarse decision after withdrawal and edit", async () => {
+    const seller = await listingSeller();
+    const admin = await reviewAdmin();
+    const id = await createListing(seller);
+    await submitAndApprove(seller, admin, id);
+    expect((await listingPost("publish", listingVersion(id, 3), admin.cookie)).status).toBe(200);
+    expect((await listingPost("edit", { ...listingDraft, category: "RETAIL", revenue: 0, ...listingVersion(id, 4) }, seller.cookie)).status).toBe(200);
+    const history = await listingGet("history", id, admin.cookie);
+    expect(history.status).toBe(200);
+    const body = await history.json();
+    expect(body.reviews).toMatchObject([{
+      revision: 1, decision: "APPROVED", snapshot: {
+        candidateCategory: "SERVICES", candidateRegion: "WEST", candidateRevenueBand: "FROM_10L",
+        candidateRevenuePeriod: "ANNUAL", publicCategory: "SERVICES", publicRevenuePeriod: "ANNUAL",
+      },
+    }]);
+    expect(JSON.stringify(body)).not.toContain(privateMarker);
+    await expect(appDb.$executeRaw`UPDATE "ListingReviewSnapshot" SET "publicCategory" = 'RETAIL' WHERE "listingId" = ${id}`)
+      .rejects.toThrow();
+    await expect(appDb.$executeRaw`DELETE FROM "ListingReviewSnapshot" WHERE "listingId" = ${id}`)
+      .rejects.toThrow();
+    expect((await listingGet("history", id, seller.cookie)).status).toBe(403);
+    expect((await listingGet("history", id)).status).toBe(401);
+    expect((await listingGet("public", id)).status).toBe(404);
+  }, 30_000);
+
+  test("public lookup fails closed on a mismatched historical teaser", async () => {
+    const seller = await listingSeller();
+    const admin = await reviewAdmin();
+    const id = await createListing(seller);
+    await submitAndApprove(seller, admin, id);
+    expect((await listingPost("publish", listingVersion(id, 3), admin.cookie)).status).toBe(200);
+    expect((await listingGet("public", id)).status).toBe(200);
+    await db.businessListing.update({ where: { id }, data: { revision: 2 } });
+    expect((await listingGet("public", id)).status).toBe(404);
+    await db.businessListing.update({ where: { id }, data: { revision: 1 } });
+    await db.teaserRiskReview.delete({ where: { listingId_revision: { listingId: id, revision: 1 } } });
+    expect((await listingGet("public", id)).status).toBe(404);
+  }, 30_000);
+
+  test("revoked owner and administrator cookies deny valid listing requests and RSC excludes private data", async () => {
+    const seller = await listingSeller();
+    const admin = await reviewAdmin();
+    const id = await createListing(seller);
+    await submitAndApprove(seller, admin, id);
+    for (const isRsc of [false, true]) {
+      const headers = new Headers({ cookie: seller.cookie });
+      if (isRsc) headers.set("RSC", "1");
+      const page = await fetch(origin + "/listings", { headers });
+      expect(page.status).toBe(200);
+      expect(page.headers.get("content-type")).toContain(isRsc ? "text/x-component" : "text/html");
+      expect(page.headers.get("cache-control")).toContain("no-store");
+      expect(await page.text()).not.toMatch(/fictional-private-customer|Fictional Lane|1234567|2345678/);
+    }
+    expect((await post("sign-out-all", {}, seller.cookie)).status).toBe(200);
+    expect((await listingGet("owner", id, seller.cookie)).status).toBe(401);
+    expect((await listingPost("archive", listingVersion(id, 3), seller.cookie)).status).toBe(401);
+    expect((await post("sign-out-all", {}, admin.cookie)).status).toBe(200);
+    expect((await listingPost("publish", listingVersion(id, 3), admin.cookie)).status).toBe(401);
+    expect((await listingGet("public", id)).status).toBe(404);
+  }, 30_000);
+});
+
+test("forged cookies cannot occupy listing lock waiters ahead of revocation", async () => {
+  const admin = await reviewAdmin();
+  const target = await listingSeller();
+  let release!: () => void;
+  let acquired!: () => void;
+  const ready = new Promise<void>((resolve) => { acquired = resolve; });
+  const barrier = new Promise<void>((resolve) => { release = resolve; });
+  const held = db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(825966, 1)::text`;
+    acquired();
+    await barrier;
+  }, { timeout: 10_000 });
+  await ready;
+  const forged = Array.from({ length: 10 }, () => listingPost("create", listingDraft,
+    (production ? "__Secure-" : "") + "better-auth.session_token=forged.signature"));
+  await delay(300);
+  const started = performance.now();
+  const revoke = post("admin-revoke", { userId: target.id }, admin.cookie);
+  await Promise.race([Promise.all(forged), delay(6000)]);
+  release();
+  await held;
+  const response = await revoke;
+  const elapsed = Math.round(performance.now() - started);
+  const responses = await Promise.all(forged);
+  console.info("Forged-cookie revocation", { status: response.status, elapsed });
+  expect(response.status).toBe(200);
+  expect(elapsed).toBeLessThan(5000);
+  expect(responses.map((r) => r.status)).toEqual(Array(10).fill(401));
+  expect((await listingGet("mine", undefined, target.cookie)).status).toBe(401);
+}, 30_000);
+
+test("restricted role cannot insert a contradictory annual snapshot", async () => {
+  const seller = await listingSeller();
+  const admin = await reviewAdmin();
+  const id = await createListing(seller);
+  await db.listingReview.create({ data: { listingId: id, revision: 1, reviewerId: admin.id, decision: "APPROVED" } });
+  await expect(appDb.$executeRaw`
+    INSERT INTO "ListingReviewSnapshot" (
+      "listingId", revision, "candidateCategory", "candidateRegion", "candidateAskingPriceBand",
+      "candidateRevenueBand", "candidateRevenuePeriod", "publicAskingPriceBand", "publicRevenueBand", "publicRevenuePeriod"
+    ) VALUES (${id}, 1, 'SERVICES', 'WEST', 'FROM_10L', 'FROM_10L', 'MONTHLY', 'FROM_10L', 'FROM_10L', 'ANNUAL')
+  `).rejects.toThrow();
+  await db.listingReview.update({ where: { listingId_revision: { listingId: id, revision: 1 } },
+    data: { snapshotEligible: false } });
+  await expect(appDb.$executeRaw`
+    INSERT INTO "ListingReviewSnapshot" (
+      "listingId", revision, "candidateCategory", "candidateRegion", "candidateAskingPriceBand",
+      "candidateRevenueBand", "candidateRevenuePeriod", "publicAskingPriceBand", "publicRevenueBand", "publicRevenuePeriod"
+    ) VALUES (${id}, 1, 'SERVICES', 'WEST', 'FROM_10L', 'FROM_10L', 'ANNUAL', 'FROM_10L', 'FROM_10L', 'ANNUAL')
+  `).rejects.toThrow();
+  await expect(appDb.$executeRaw`UPDATE "ListingReview" SET "snapshotEligible" = true WHERE "listingId" = ${id}`)
+    .rejects.toThrow();
+  const published = await createListing(seller);
+  await submitAndApprove(seller, admin, published);
+  expect((await listingPost("publish", listingVersion(published, 3), admin.cookie)).status).toBe(200);
+  await db.listingReview.update({ where: { listingId_revision: { listingId: published, revision: 1 } },
+    data: { snapshotEligible: false } });
+  expect((await listingGet("public", published)).status).toBe(404);
+
+});
+
+
+test("restricted role cannot shadow review eligibility or forge revenue bands", async () => {
+  const seller = await listingSeller();
+  const admin = await reviewAdmin();
+  const id = await createListing(seller);
+  await db.listingReview.create({
+    data: { listingId: id, revision: 1, reviewerId: admin.id, decision: "APPROVED", snapshotEligible: false },
+  });
+
+  await expect(appDb.$transaction(async (tx) => {
+    await tx.$executeRawUnsafe(
+      'CREATE TEMP TABLE "ListingReview" ("listingId" TEXT, revision INTEGER, "snapshotEligible" BOOLEAN) ON COMMIT DROP',
+    );
+    await tx.$executeRaw`INSERT INTO pg_temp."ListingReview" ("listingId", revision, "snapshotEligible")
+      VALUES (${id}, 1, true)`;
+    await tx.$executeRaw`INSERT INTO public."ListingReviewSnapshot" (
+      "listingId", revision, "candidateCategory", "candidateRegion", "candidateAskingPriceBand",
+      "candidateRevenueBand", "candidateRevenuePeriod", "publicAskingPriceBand", "publicRevenueBand", "publicRevenuePeriod"
+    ) VALUES (${id}, 1, 'SERVICES', 'WEST', 'FROM_10L', 'FROM_10L',
+      'ANNUAL', 'FROM_10L', 'FROM_10L', 'ANNUAL')`;
+  })).rejects.toThrow();
+
+  await db.listingReview.update({
+    where: { listingId_revision: { listingId: id, revision: 1 } },
+    data: { snapshotEligible: true },
+  });
+  await expect(appDb.$executeRaw`INSERT INTO public."ListingReviewSnapshot" (
+    "listingId", revision, "candidateCategory", "candidateRegion", "candidateAskingPriceBand",
+    "candidateRevenueBand", "candidateRevenuePeriod", "publicAskingPriceBand", "publicRevenueBand", "publicRevenuePeriod"
+  ) VALUES (${id}, 1, 'SERVICES', 'WEST', 'FROM_10L', 'FROM_10L',
+    'ANNUAL', 'FROM_10L', 'FROM_50L', 'ANNUAL')`).rejects.toThrow();
 });

@@ -1,6 +1,6 @@
 # Milestone plan and review history — SPEC 1.1
 
-Current gate: M1 implementation and local verification are complete and pending human review. [M1 review package](reviews/M1-REVIEW.md). The M0 and prerequisite sections below retain their historical status.
+Current gate: M2 review on the private draft PR. M1 merged into main at `4411c96`. The M0 and M1 sections below retain their historical status.
 
 Status: **M0 CONDITIONALLY APPROVED by the Founder on 5 November 2026 (Asia/Kolkata), subject to the explicit decisions and deadlines below. M1 NOT STARTED and NOT AUTHORIZED by this documentation task.** The Founder accepted the fresh prerequisite evidence from the latest M0 review, rejected E01, approved narrowed E01-R, retained D04 as a mandatory M1 design blocker and provisionally decided D05 subject to qualified legal review. This change records those decisions for PR review; it does not select storage, finalize admin authentication, implement policy or authorize application code. No environment configuration was changed or published.
 
@@ -336,3 +336,36 @@ The scoped minimatch override resolves the prior tooling advisory. Both the deve
 ### M1 adversarial review remediation
 
 The four findings at `d12aefd` required fresh administrator session rotation on every successful factor, browser-bound one-time magic-link intents, retention of every consumed TOTP digest through its validity window, and transactional intent invalidation when sessions are globally revoked. The earlier D04 fallback that bound proof to the existing session is superseded. The additive migration invalidates existing administrator sessions and preserves live replay records where available. The private M1 gate remains pending human review. [Remediation and verification](reviews/M1-REMEDIATION.md)
+
+## M2 — Starter seller listings
+
+The Founder authorized M2 on `feat/m2-seller-listings` after M1 merged into `main` at `4411c96`. Stop after M2 verification, commit and the draft PR. See the [M2 review package](reviews/M2-REVIEW.md).
+
+SPEC §6 and §14 define the required states, information boundaries and model groups. The following implementation details fill in the unspecified transition edges and column types under SPEC 1.1.
+
+| Actor | Action | Allowed transition |
+| --- | --- | --- |
+| Current seller | Create | New → DRAFT, revision 1 |
+| Owner with current seller role | Edit | DRAFT, REJECTED, APPROVED or PUBLISHED → DRAFT, revision increments |
+| Owner with current seller role | Submit | DRAFT → SUBMITTED |
+| Local MFA-authenticated non-owner admin | Approve or reject | SUBMITTED → APPROVED or REJECTED |
+| Local MFA-authenticated non-owner admin | Publish | APPROVED → PUBLISHED for the same reviewed revision |
+| Local MFA-authenticated non-owner admin | Suspend | SUBMITTED, APPROVED or PUBLISHED → SUSPENDED |
+| Owner with current seller role | Archive | Any nonarchived state → ARCHIVED |
+| Owner with current seller role | Mark sold | PUBLISHED → ARCHIVED with separate SOLD status |
+
+An edit withdraws an existing teaser atomically. Rejected listings must be edited before resubmission. A rejected revision retains its reviewer, time and seller-visible reason. Suspended listings may be archived. Archived listings are terminal. The immutable public ID survives revisions. Listing writes share the M1 transaction lock with account moderation, and stale revision writes conflict. Publication visibility also depends on the current seller role and suspension state.
+
+The asking-price bands are ₹5L–<₹10L, ₹10L–<₹25L and ₹25L–₹50L. Revenue is separately banded from zero through ₹1Cr and above. The proposed teaser uses controlled categories and broad Indian regions. The admin can suppress category, region or revenue, or reject the candidate. The asking-price band remains required. The only published summary is fixed disclosure copy. Reviewer notes and private details are outside the public projection. No new dependencies were introduced.
+
+### M2 adversarial remediation
+
+Listing writes use the transaction-bound M1 authentication adapter. Requests without a session cookie are rejected before the shared write lock. Session, role, suspension and MFA authorization are still decided inside the transaction. A separate `mutationVersion` advances on every successful state change, while `revision` continues to identify the listing content reviewed by an administrator. PostgreSQL claims the expected state and both versions before applying effects. A current published listing can still be edited through the explicit withdrawal action.
+
+Seller-reported annual revenue can appear as a full-year band. Monthly, other partial and unclassified legacy periods are excluded from public revenue. Administrators see the controlled candidate period. The migration preserves earlier free-text descriptions privately and resets earlier approvals and publications to draft for fresh review. It records each reset and retains the previous decision history. It cannot reconstruct the exact candidate values of historical reviews that predate snapshots.
+
+Every new decision retains an immutable coarse candidate snapshot, and approval also retains the effective public fields. The MFA review history endpoint exposes the snapshot and checklist to eligible non-owner administrators. A public lookup requires a current-revision marker, completed risk review, approved snapshot and an eligible seller in one database statement. [Remediation evidence](reviews/M2-REVIEW.md#m2-adversarial-remediation)
+
+### Second M2 remediation
+
+Cookie authenticity is verified before database admission with the installed Better Auth context API. Four concurrent listing transactions and a bounded external queue reserve capacity for M1. Final authorization remains transaction-bound. Newly added migrations preserve available historical public projections, label unknown values explicitly and prevent legacy review decisions from gaining retroactive publication authority. See the [second remediation evidence](reviews/M2-REVIEW.md#second-security-remediation) for execution results and irreversible recovery limits.

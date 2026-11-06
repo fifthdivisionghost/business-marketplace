@@ -36,7 +36,7 @@ export function localAdminRequest(headers: Headers) {
   return adminEnabled() && headers.get("host") === authOrigin().host;
 }
 
-export async function readJson(request: Request) {
+export async function readJson(request: Request, maxBytes = 4096) {
   if (request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json") {
     return failure(415);
   }
@@ -50,7 +50,7 @@ export async function readJson(request: Request) {
       const part = await reader.read();
       if (part.done) break;
       size += part.value.byteLength;
-      if (size > 4096) {
+      if (size > maxBytes) {
         await reader.cancel();
         return failure(413);
       }

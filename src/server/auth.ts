@@ -49,6 +49,15 @@ export async function sendLink(email: string, token: string) {
   });
 }
 
+// Uses the same supported context verifier and configured cookie name as getSession,
+// without session middleware or a database lookup.
+const authenticSessionCookie = createAuthEndpoint("/marketplace/authentic-session-cookie", {
+  method: "GET",
+  metadata: { SERVER_ONLY: true },
+}, async (ctx) => ({
+  authentic: Boolean(await ctx.getSignedCookie(ctx.context.authCookies.sessionToken.name, ctx.context.secret)),
+}));
+
 // Only called by the application's MFA service after a factor succeeds.
 const rotateMfaSession = createAuthEndpoint("/marketplace/rotate-mfa-session", {
   method: "POST",
@@ -102,7 +111,7 @@ export function makeAuth(client: Prisma.TransactionClient, issueToken?: string) 
         // The route sends mail after the intent and verification row commit.
         sendMagicLink: async () => {},
       }),
-      { id: "marketplace-mfa-session", endpoints: { rotateMfaSession } },
+      { id: "marketplace-mfa-session", endpoints: { rotateMfaSession, authenticSessionCookie } },
       twoFactor({ allowPasswordless: true, backupCodeOptions: { storeBackupCodes: "encrypted" } }),
     ],
   });

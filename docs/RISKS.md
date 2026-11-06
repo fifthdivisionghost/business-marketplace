@@ -71,3 +71,23 @@ R02 and R06 remain relevant to production administrator activation. The local op
 ## M1 adversarial review follow-up
 
 R01, R02/D04, R06 and R15 are covered by the remediation for pre-MFA cookie reuse, cross-browser magic-link redemption, overlapping TOTP replay and outstanding links after revocation. The migration revokes existing administrator sessions. Outstanding links issued by the earlier implementation require reissuance. Production administrator activation, production email and public abuse controls remain open. Keep the preview private and obtain human review before crossing M1. [Remediation and verification](reviews/M1-REMEDIATION.md)
+
+## M2 seller listing controls
+
+R07 is mitigated at the M2 read and publication paths by separate persistence, a fixed teaser summary, broad region and financial bands, explicit public selection, a revision-bound confidentiality checklist and the ability to suppress candidate fields. Reviewers can reject unsafe combinations. Broad bands and regions may still identify an unusual business when combined with outside information. The M3 endpoint, differential and dated human re-identification review evidence remains due. [M2 review](reviews/M2-REVIEW.md)
+
+R15 is covered for the nine listing mutations by direct-request Origin, CSRF and Fetch Metadata tests. Only the owner can fetch confidential listing details. The local MFA reviewer works from the candidate teaser. Authorized owners can retain details they received in their browser. The runtime DB role can access confidential storage, so database access and backups require separate operational protection.
+
+R21 is addressed in the listing workspace and teaser through indicative asking prices and explicit seller-reported revenue disclosure. Seller-supplied figures and evidence descriptions can still be incomplete or inaccurate. File evidence handling remains deferred to M5a and M5b. The shared M1 auth/write lock also serializes listing writes in this private preview and requires capacity review before public use.
+
+### M2 adversarial remediation
+
+R01 and R15 now cover real listing contention with M1 session revocation, revoked listing cookies and direct HTTP mutations. The shared lock remains and production capacity is unmeasured. The local contention test uses the configured connection pool and a five-second revocation ceiling derived from the existing transaction acquisition limit.
+
+R07 now includes atomic lifecycle versioning, immutable coarse review snapshots, a current-revision public predicate, and production HTML/RSC marker regressions. Existing unclassified data is handled conservatively and requires fresh approval where previously approved or published. The M3 human re-identification review remains due. R21 now limits public revenue to a seller-reported full-year band and excludes extrapolation of shorter reporting periods.
+
+### Second M2 remediation
+
+R01/R15 now include cryptographic cookie admission using the installed Better Auth context verifier and bounded listing admission outside the shared PostgreSQL pool. Current authorization is still checked inside the transaction. The private per-process capacity guard reserves database connections for M1. Deployment capacity and M7 distributed abuse limits remain open.
+
+R07 includes immutable legacy public projections captured before pending destructive upgrades. Where the prior hardening migration already deleted the sole copy, recovery requires a backup. Unknown historical candidate values and reporting periods remain null. Existing decisions require fresh review before publication, and restricted-role insertion of contradictory or retroactive approval snapshots is denied. The public read also validates period consistency.

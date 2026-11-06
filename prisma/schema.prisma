@@ -25,6 +25,9 @@ model User {
   sessions         Session[]
   accounts         Account[]
   twoFactor        TwoFactor?
+  businessListings BusinessListing[]
+  listingReviews   ListingReview[]
+
 }
 
 model Session {
@@ -150,4 +153,188 @@ model SignInIntent {
 
   @@index([email])
   @@index([expiresAt])
+}
+
+enum ListingSegment {
+  STARTER
+}
+
+enum ListingStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+  PUBLISHED
+  SUSPENDED
+  ARCHIVED
+}
+
+enum ListingSaleStatus {
+  AVAILABLE
+  SOLD
+}
+
+enum ListingCategory {
+  RETAIL
+  SERVICES
+  MANUFACTURING
+  FOOD
+  OTHER
+}
+
+enum ListingRegion {
+  NORTH
+  SOUTH
+  EAST
+  WEST
+  CENTRAL
+  NORTHEAST
+}
+
+enum ListingBand {
+  BELOW_5L
+  FROM_5L
+  FROM_10L
+  FROM_25L
+  FROM_50L
+  FROM_1CR
+}
+
+enum ListingReviewDecision {
+  APPROVED
+  REJECTED
+}
+
+enum ListingRevenuePeriod {
+  ANNUAL
+  MONTHLY
+  PARTIAL
+  LEGACY_UNCLASSIFIED
+}
+
+model BusinessListing {
+  id              String @id @default(uuid())
+  sellerId        String
+  seller          User @relation(fields: [sellerId], references: [id], onDelete: Restrict)
+  segment         ListingSegment @default(STARTER)
+  status          ListingStatus @default(DRAFT)
+  saleStatus      ListingSaleStatus @default(AVAILABLE)
+  revision        Int @default(1)
+  mutationVersion Int @default(1)
+  category        ListingCategory
+  region          ListingRegion
+  askingPriceBand ListingBand
+  revenueBand     ListingBand
+  revenuePeriod   ListingRevenuePeriod @default(LEGACY_UNCLASSIFIED)
+  fictional       Boolean @default(false)
+  detail          ListingConfidentialDetail?
+  reviews         ListingReview[]
+  publicTeaser    ListingPublicTeaser?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([sellerId, createdAt])
+  @@index([status, createdAt])
+}
+
+model ListingConfidentialDetail {
+  listingId        String @id
+  listing          BusinessListing @relation(fields: [listingId], references: [id], onDelete: Restrict)
+  askingPrice      Int
+  revenue          Int
+  revenuePeriod    ListingRevenuePeriod @default(LEGACY_UNCLASSIFIED)
+  legacyRevenuePeriod String?
+  businessName     String
+  exactLocation    String
+  contact          String
+  operations       String
+  ownerInvolvement String
+  saleStructure    String
+  obligations      String
+  saleReason       String
+  evidence         String
+  suppliers        String
+  customers        String
+  ownerIdentity    String
+  liabilities      String
+  contracts        String
+}
+
+model ListingReview {
+  snapshotEligible Boolean @default(true)
+  listingId  String
+  revision   Int
+  listing    BusinessListing @relation(fields: [listingId], references: [id], onDelete: Restrict)
+  reviewerId String
+  reviewer   User @relation(fields: [reviewerId], references: [id], onDelete: Restrict)
+  decision   ListingReviewDecision
+  reason     String?
+  createdAt  DateTime @default(now())
+  risk       TeaserRiskReview?
+  teaser     ListingPublicTeaser?
+  snapshot   ListingReviewSnapshot?
+
+  @@id([listingId, revision])
+  @@index([reviewerId])
+}
+
+model TeaserRiskReview {
+  listingId        String
+  revision         Int
+  review           ListingReview @relation(fields: [listingId, revision], references: [listingId, revision], onDelete: Restrict)
+  identifiers      Boolean
+  combination      Boolean
+  financialBands   Boolean
+  suppressCategory Boolean
+  suppressRegion   Boolean
+  suppressRevenue  Boolean
+  residualRisk     String
+
+  @@id([listingId, revision])
+}
+
+model ListingPublicTeaser {
+  listingId       String @id
+  listing         BusinessListing @relation(fields: [listingId], references: [id], onDelete: Restrict)
+  revision        Int
+  review          ListingReview @relation(fields: [listingId, revision], references: [listingId, revision], onDelete: Restrict)
+  category        ListingCategory?
+  region          ListingRegion?
+  askingPriceBand ListingBand
+  revenueBand     ListingBand?
+
+  @@unique([listingId, revision])
+}
+
+model ListingReviewSnapshot {
+  listingId                String
+  revision                 Int
+  review                   ListingReview @relation(fields: [listingId, revision], references: [listingId, revision], onDelete: Restrict)
+  candidateCategory        ListingCategory
+  candidateRegion          ListingRegion
+  candidateAskingPriceBand ListingBand
+  candidateRevenueBand     ListingBand
+  candidateRevenuePeriod   ListingRevenuePeriod
+  publicCategory           ListingCategory?
+  publicRegion             ListingRegion?
+  publicAskingPriceBand    ListingBand?
+  publicRevenueBand         ListingBand?
+  publicRevenuePeriod       ListingRevenuePeriod?
+
+  @@id([listingId, revision])
+}
+
+model LegacyListingPublication {
+  listingId String
+  revision Int
+  category ListingCategory?
+  region ListingRegion?
+  askingPriceBand ListingBand
+  revenueBand ListingBand?
+  provenance String @default("LEGACY_PUBLIC_PROJECTION")
+  candidateValues Json?
+  revenuePeriod String?
+  capturedAt DateTime @default(now())
+
+  @@id([listingId, revision])
 }
