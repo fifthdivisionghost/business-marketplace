@@ -28,10 +28,27 @@ test("populated upgrade retains the actual suppressed legacy projection", async 
             VALUES ('legacy-listing', 1, NULL, NULL, 'FROM_10L', 'FROM_25L');
         `);
       }
+      if (migration === "20261106005900_legacy_publication_bridge") {
+        // Simulate publication after the first archival migration but before the destructive reset.
+        await sql.query(`
+          INSERT INTO "BusinessListing" (id, "sellerId", status, category, region, "askingPriceBand", "revenueBand", "updatedAt")
+            VALUES ('late-listing', 'legacy-seller', 'PUBLISHED', 'FOOD', 'EAST', 'FROM_25L', 'FROM_10L', now());
+          INSERT INTO "ListingReview" ("listingId", revision, "reviewerId", decision)
+            VALUES ('late-listing', 1, 'legacy-seller', 'APPROVED');
+          INSERT INTO "ListingPublicTeaser" ("listingId", revision, category, region, "askingPriceBand", "revenueBand")
+            VALUES ('late-listing', 1, 'FOOD', NULL, 'FROM_25L', 'FROM_10L');
+        `);
+        expect((await sql.query(`SELECT count(*)::int AS count FROM "LegacyListingPublication"
+          WHERE "listingId" = 'late-listing'`)).rows[0].count).toBe(1);
+      }
     }
     expect((await sql.query('SELECT count(*)::int AS count FROM "ListingPublicTeaser"')).rows[0].count).toBe(0);
     expect((await sql.query(`SELECT to_regclass('"LegacyListingPublication"') AS archive`)).rows[0].archive).not.toBeNull();
-    expect((await sql.query('SELECT * FROM "LegacyListingPublication"')).rows).toMatchObject([{
+    expect((await sql.query('SELECT * FROM "LegacyListingPublication" ORDER BY "listingId"')).rows).toMatchObject([{
+      listingId: "late-listing", revision: 1, category: "FOOD", region: null,
+      askingPriceBand: "FROM_25L", revenueBand: "FROM_10L", provenance: "LEGACY_PUBLIC_PROJECTION",
+      candidateValues: null, revenuePeriod: null,
+    }, {
       listingId: "legacy-listing", revision: 1, category: null, region: null,
       askingPriceBand: "FROM_10L", revenueBand: "FROM_25L", provenance: "LEGACY_PUBLIC_PROJECTION",
       candidateValues: null, revenuePeriod: null,
