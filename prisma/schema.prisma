@@ -261,6 +261,7 @@ model ListingConfidentialDetail {
 }
 
 model ListingReview {
+  snapshotEligible Boolean @default(true)
   listingId  String
   revision   Int
   listing    BusinessListing @relation(fields: [listingId], references: [id], onDelete: Restrict)
@@ -319,6 +320,21 @@ model ListingReviewSnapshot {
   publicAskingPriceBand    ListingBand?
   publicRevenueBand         ListingBand?
   publicRevenuePeriod       ListingRevenuePeriod?
+
+  @@id([listingId, revision])
+}
+
+model LegacyListingPublication {
+  listingId String
+  revision Int
+  category ListingCategory?
+  region ListingRegion?
+  askingPriceBand ListingBand
+  revenueBand ListingBand?
+  provenance String @default("LEGACY_PUBLIC_PROJECTION")
+  candidateValues Json?
+  revenuePeriod String?
+  capturedAt DateTime @default(now())
 
   @@id([listingId, revision])
 }

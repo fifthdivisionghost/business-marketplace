@@ -1,7 +1,8 @@
+import { admitListing } from "../../../../server/listings/admission.ts";
 import { auth, makeAuth } from "../../../../server/auth.ts";
 import { db } from "../../../../server/db.ts";
 import {
-  allowedMutation, currentSession, failure, hasAdminProof, hasRole, hasSessionCookie, localAdminRequest, readJson, writeAuth,
+  allowedMutation, currentSession, failure, hasAdminProof, hasRole, localAdminRequest, readJson, writeAuth,
 } from "../../../../server/security.ts";
 import {
   approveInput, draftInput, editInput, idInput, rejectInput, versionInput,
@@ -46,10 +47,10 @@ export async function POST(request: Request, { params }: Context) {
   if (!admin && !sellerWrites.has(action)) return failure(404);
   try {
     if (!allowedMutation(request)) return failure(403);
-    if (!hasSessionCookie(request.headers)) return failure(401);
+    if (!(await auth().api.authenticSessionCookie({ headers: request.headers })).authentic) return failure(401);
     const body = await readJson(request, 20 * 1024);
     if (body instanceof Response) return body;
-    return await writeAuth(async (tx) => {
+    return await admitListing(() => writeAuth(async (tx) => {
       const session = await currentSession(tx, makeAuth(tx), request.headers);
       if (!session) return failure(401);
       if (admin) {
@@ -86,7 +87,7 @@ export async function POST(request: Request, { params }: Context) {
         default:
           return failure(404);
       }
-    });
+    }));
   } catch {
     return failure(503);
   }

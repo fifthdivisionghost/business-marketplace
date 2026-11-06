@@ -80,3 +80,37 @@ The additive [migration](../../prisma/migrations/20261106010000_m2_review_harden
 | `git diff --check` and baseline acceptance-ID comparison | Clean. All 99 IDs preserved in order |
 
 The integration commands used the existing Compose configuration in a disposable project named `marketplace-m2-rem`, with private loopback endpoints on ports 25432, 21025 and 28025 and `PLAYWRIGHT_BROWSERS_PATH=/tmp/bm-m2-playwright`. No persistent repository environment configuration changed. Local burst timings verify the specific pool regression. Production capacity and M3 re-identification evidence remain open. Human review of the private draft remains pending. M3 has not started.
+
+## Second security remediation
+
+The second review concerned forged-cookie admission, loss of legacy public projections and contradictory snapshots. The regression tests were added before these fixes.
+
+- The forged-cookie test held the PostgreSQL advisory lock externally, sent ten forged-cookie listing POSTs and issued M1 revocation. On the previous implementation the caller received revocation after 6,026 ms, failing the existing five-second ceiling. The restricted runtime role also successfully inserted a MONTHLY candidate with an ANNUAL public band, failing the expected database rejection.
+- The populated-upgrade regression applied the old migrations around a published fixture with suppressed category and region. The public marker disappeared and no historical archive existed, failing the preservation assertion.
+
+The installed Better Auth 1.7.18 session endpoint calls `ctx.getSignedCookie(ctx.context.authCookies.sessionToken.name, ctx.context.secret)` before its database lookup. Its pinned Better Call context implements parsing and cryptographic verification. The application now invokes that same supported context API from a server-only endpoint with no session middleware. The generic HTTP auth router does not expose that endpoint. Cookie authenticity is admission evidence only. Current DB session, suspension, role and MFA checks still execute inside the transaction.
+
+Listing admission also limits each Node process to four concurrent listing transactions against the existing ten-connection pool. Up to 24 requests may wait outside PostgreSQL for at most four seconds. Overflow or expiry fails with 503. This reserves connection capacity for M1 even when a caller replays an authentic signed cookie. It is a capacity safeguard for the private preview. The M7 distributed abuse limiter remains due.
+
+A new migration named `20261106005000_preserve_legacy_publication` intentionally sorts before the existing destructive migration. Pending upgrades capture surviving teaser projections first, including null suppressed values. Prisma also applied this newly added migration successfully to the test database where the later hardening migration was already recorded. It can capture only rows still present at that point. Previously deleted sole copies cannot be recovered without a backup. Candidate values and historical reporting periods remain explicitly unknown. The archive is labeled `LEGACY_PUBLIC_PROJECTION`, grants the runtime role SELECT only, and never authorizes publication.
+
+The later `20261106020000_snapshot_integrity` migration marks existing decisions ineligible for new publication and resets active approvals to draft with audit events. New decisions default to eligible. A database trigger rejects attaching snapshots to old decisions, while the runtime role cannot update that eligibility. A check constraint enforces that any public annual revenue comes from an annual candidate. It is installed NOT VALID to retain potentially contradictory historical evidence, but applies to new inserts and updates. Public queries independently check eligibility and period consistency, so historical contradictions remain inaccessible. Fresh review and publication continue through the existing workflow.
+
+Final evidence on the disposable loopback Compose project `bm-second` used the same pinned Node, npm, PostgreSQL, Mailpit and Chromium versions as the earlier remediation.
+
+| Command or regression | Observed result |
+| --- | --- |
+| `npm test -- --disableConsoleIntercept` | 32 passed across 4 files, zero skipped |
+| `M1_TEST_PRODUCTION=1 npm test -- --disableConsoleIntercept` | 32 passed across 4 files, zero skipped |
+| Forged-cookie burst with external advisory lock | Revocation HTTP 200 after 13 ms in development and 19 ms in production mode; all ten forged requests denied |
+| Authentic-cookie contention | Five lock waiters including revocation; twelve listing writes succeeded, four anonymous requests denied; revocation completed at 95 ms development and 42 ms production mode |
+| Restricted runtime role | Contradictory snapshot rejected; retroactive snapshot on ineligible decision rejected; eligibility update rejected; legacy archive update and delete rejected |
+| Populated upgrade | Original suppressed public projection preserved exactly, unknown candidate/period fields remain null, old publication marker removed |
+| `npm run db:migrate`, `npm run db:status` | Seven migrations applied successfully on both an existing five-migration database and an empty database |
+| `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code` | No drift on either database |
+| `npm run lint`, `npm run typecheck` | Exit 0 |
+| `NEXT_TELEMETRY_DISABLED=1 npm run build` with previous build directory moved aside | Fresh build succeeded |
+| `npm audit --json` | Zero reported vulnerabilities |
+| Acceptance comparison | All 99 permanent IDs retained in order |
+
+Earlier migration files and the dependency pins remain byte-identical. Human review is pending. M3 has not started.

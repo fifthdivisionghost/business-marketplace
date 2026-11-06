@@ -39,9 +39,12 @@ export async function publicTeaser(id: string) {
     JOIN "ListingReviewSnapshot" snapshot ON snapshot."listingId" = t."listingId" AND snapshot.revision = t.revision
     JOIN "User" seller ON seller.id = listing."sellerId"
     JOIN "UserRole" role ON role."userId" = seller.id AND role.role = 'SELLER'
-    WHERE t."listingId" = ${id} AND listing.status = 'PUBLISHED' AND review.decision = 'APPROVED'
+    WHERE t."listingId" = ${id} AND listing.status = 'PUBLISHED' AND review.decision = 'APPROVED' AND review."snapshotEligible"
       AND risk.identifiers AND risk.combination AND risk."financialBands"
       AND snapshot."publicAskingPriceBand" IS NOT NULL
+      AND ((snapshot."publicRevenueBand" IS NULL AND snapshot."publicRevenuePeriod" IS NULL)
+        OR (snapshot."publicRevenueBand" IS NOT NULL AND snapshot."candidateRevenuePeriod" = 'ANNUAL'
+          AND snapshot."publicRevenuePeriod" = 'ANNUAL'))
       AND seller."suspendedAt" IS NULL AND seller."sellerBlockedAt" IS NULL AND seller."emailVerified"
   `;
   if (!teaser) return failure(404);
@@ -179,7 +182,7 @@ export async function changeListing(tx: Tx, actorId: string, admin: boolean, mut
   }
 
   const approved = action === "publish" ? await tx.listingReviewSnapshot.findFirst({
-    where: { listingId: id, revision, review: { decision: "APPROVED", risk: { isNot: null } } },
+    where: { listingId: id, revision, review: { decision: "APPROVED", snapshotEligible: true, risk: { isNot: null } } },
     select: { publicCategory: true, publicRegion: true, publicAskingPriceBand: true, publicRevenueBand: true },
   }) : null;
   if (action === "publish" && !approved?.publicAskingPriceBand) return failure(409);

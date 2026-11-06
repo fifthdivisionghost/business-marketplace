@@ -768,13 +768,13 @@ describe("M2 adversarial remediation", () => {
       .then((result) => ({ status: result.status, ms: Math.round(performance.now() - start) }));
     let waiters = 0;
     try {
-      while (performance.now() - start < 2500 && waiters < 9) {
+      while (performance.now() - start < 2500 && waiters < 4) {
         const [row] = await db.$queryRaw<{ count: number }[]>`
           SELECT count(*)::int AS count FROM pg_locks
           WHERE locktype = 'advisory' AND classid = 825966 AND objid = 1 AND NOT granted
         `;
         waiters = row.count;
-        if (waiters < 9) await delay(25);
+        if (waiters < 4) await delay(25);
       }
     } finally {
       release();
@@ -783,7 +783,8 @@ describe("M2 adversarial remediation", () => {
     const [writesResult, anonymousResult, revocation] = await Promise.all([Promise.all(writes), Promise.all(anonymous), revoke]);
     console.info("M2 pool contention", { waiters, revocation, burstMs: Math.round(performance.now() - start),
       writes: writesResult.map((r) => r.status), anonymous: anonymousResult.map((r) => r.status) });
-    expect(waiters).toBeGreaterThanOrEqual(9);
+    expect(waiters).toBeGreaterThanOrEqual(4);
+    expect(waiters).toBeLessThanOrEqual(5);
     expect(revocation.status).toBe(200);
     expect(revocation.ms).toBeLessThan(5_000);
     expect(writesResult.map((r) => r.status)).toEqual(Array(12).fill(201));
@@ -902,4 +903,65 @@ describe("M2 adversarial remediation", () => {
     expect((await listingPost("publish", listingVersion(id, 3), admin.cookie)).status).toBe(401);
     expect((await listingGet("public", id)).status).toBe(404);
   }, 30_000);
+});
+
+test("forged cookies cannot occupy listing lock waiters ahead of revocation", async () => {
+  const admin = await reviewAdmin();
+  const target = await listingSeller();
+  let release!: () => void;
+  let acquired!: () => void;
+  const ready = new Promise<void>((resolve) => { acquired = resolve; });
+  const barrier = new Promise<void>((resolve) => { release = resolve; });
+  const held = db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(825966, 1)::text`;
+    acquired();
+    await barrier;
+  }, { timeout: 10_000 });
+  await ready;
+  const forged = Array.from({ length: 10 }, () => listingPost("create", listingDraft,
+    (production ? "__Secure-" : "") + "better-auth.session_token=forged.signature"));
+  await delay(300);
+  const started = performance.now();
+  const revoke = post("admin-revoke", { userId: target.id }, admin.cookie);
+  await Promise.race([Promise.all(forged), delay(6000)]);
+  release();
+  await held;
+  const response = await revoke;
+  const elapsed = Math.round(performance.now() - started);
+  const responses = await Promise.all(forged);
+  console.info("Forged-cookie revocation", { status: response.status, elapsed });
+  expect(response.status).toBe(200);
+  expect(elapsed).toBeLessThan(5000);
+  expect(responses.map((r) => r.status)).toEqual(Array(10).fill(401));
+  expect((await listingGet("mine", undefined, target.cookie)).status).toBe(401);
+}, 30_000);
+
+test("restricted role cannot insert a contradictory annual snapshot", async () => {
+  const seller = await listingSeller();
+  const admin = await reviewAdmin();
+  const id = await createListing(seller);
+  await db.listingReview.create({ data: { listingId: id, revision: 1, reviewerId: admin.id, decision: "APPROVED" } });
+  await expect(appDb.$executeRaw`
+    INSERT INTO "ListingReviewSnapshot" (
+      "listingId", revision, "candidateCategory", "candidateRegion", "candidateAskingPriceBand",
+      "candidateRevenueBand", "candidateRevenuePeriod", "publicAskingPriceBand", "publicRevenueBand", "publicRevenuePeriod"
+    ) VALUES (${id}, 1, 'SERVICES', 'WEST', 'FROM_10L', 'FROM_10L', 'MONTHLY', 'FROM_10L', 'FROM_10L', 'ANNUAL')
+  `).rejects.toThrow();
+  await db.listingReview.update({ where: { listingId_revision: { listingId: id, revision: 1 } },
+    data: { snapshotEligible: false } });
+  await expect(appDb.$executeRaw`
+    INSERT INTO "ListingReviewSnapshot" (
+      "listingId", revision, "candidateCategory", "candidateRegion", "candidateAskingPriceBand",
+      "candidateRevenueBand", "candidateRevenuePeriod", "publicAskingPriceBand", "publicRevenueBand", "publicRevenuePeriod"
+    ) VALUES (${id}, 1, 'SERVICES', 'WEST', 'FROM_10L', 'FROM_10L', 'ANNUAL', 'FROM_10L', 'FROM_10L', 'ANNUAL')
+  `).rejects.toThrow();
+  await expect(appDb.$executeRaw`UPDATE "ListingReview" SET "snapshotEligible" = true WHERE "listingId" = ${id}`)
+    .rejects.toThrow();
+  const published = await createListing(seller);
+  await submitAndApprove(seller, admin, published);
+  expect((await listingPost("publish", listingVersion(published, 3), admin.cookie)).status).toBe(200);
+  await db.listingReview.update({ where: { listingId_revision: { listingId: published, revision: 1 } },
+    data: { snapshotEligible: false } });
+  expect((await listingGet("public", published)).status).toBe(404);
+
 });

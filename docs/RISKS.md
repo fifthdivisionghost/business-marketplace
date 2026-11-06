@@ -85,3 +85,9 @@ R21 is addressed in the listing workspace and teaser through indicative asking p
 R01 and R15 now cover real listing contention with M1 session revocation, revoked listing cookies and direct HTTP mutations. The shared lock remains and production capacity is unmeasured. The local contention test uses the configured connection pool and a five-second revocation ceiling derived from the existing transaction acquisition limit.
 
 R07 now includes atomic lifecycle versioning, immutable coarse review snapshots, a current-revision public predicate, and production HTML/RSC marker regressions. Existing unclassified data is handled conservatively and requires fresh approval where previously approved or published. The M3 human re-identification review remains due. R21 now limits public revenue to a seller-reported full-year band and excludes extrapolation of shorter reporting periods.
+
+### Second M2 remediation
+
+R01/R15 now include cryptographic cookie admission using the installed Better Auth context verifier and bounded listing admission outside the shared PostgreSQL pool. Current authorization is still checked inside the transaction. The private per-process capacity guard reserves database connections for M1. Deployment capacity and M7 distributed abuse limits remain open.
+
+R07 includes immutable legacy public projections captured before pending destructive upgrades. Where the prior hardening migration already deleted the sole copy, recovery requires a backup. Unknown historical candidate values and reporting periods remain null. Existing decisions require fresh review before publication, and restricted-role insertion of contradictory or retroactive approval snapshots is denied. The public read also validates period consistency.
