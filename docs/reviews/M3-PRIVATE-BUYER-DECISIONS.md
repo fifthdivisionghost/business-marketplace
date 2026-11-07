@@ -2,7 +2,7 @@
 
 **Date:** 7 November 2026 (Asia/Kolkata)  
 **Source:** Founder product-direction decision in the current working conversation.  
-**Status:** Product direction accepted; engineering implemented and tested for fictional local fixtures only; real eligibility, seller-disclosure policy, legal and human security gates **PENDING**. This document is not a claim of completed identity or financial verification, qualified legal advice, tested code, or authority to merge/deploy.
+**Status:** Product direction and **all 18 founder policy decisions confirmed**; current software remains fictional-only and policy extension is NOT IMPLEMENTED. See canonical [buyer policy](../../docs/BUYER-VERIFICATION-POLICY.md). Specific legal wording, secure identity/financial evidence intake, human confidentiality gate and real operations remain **BLOCKED**. No live admission, merge, deployment or M4 authorization.
 
 ## Founder-confirmed product direction
 
@@ -24,9 +24,9 @@
 
 **Human/operator risk:** Approval may admit competitors or dishonest acquirers. Require a reviewed confidentiality agreement, access attribution, robust expiry and revocation, and audit/anti-enumeration controls. External information and preserved earlier public copies cannot be erased. No automated test or current-buyer approval proves confidentiality.
 
-## Explicitly unresolved founder/compliance policy
+## Earlier policy gaps — historical pre-Q1–Q18 baseline (superseded where founder decided)
 
-These require real decisions and, where applicable, qualified counsel **before admitting real external buyers**:
+The following **UNDECIDED** descriptions reflect the pre-question v1.2 state and are **historical, not the current founder position**. The 18 decisions and remaining *implementation/legal specifics* are recorded in [the canonical policy](../../docs/BUYER-VERIFICATION-POLICY.md). Do not mistake finalized product choices for completed secure document infrastructure or counsel-approved terms.
 
 | Decision | Current disposition |
 | --- | --- |
@@ -60,3 +60,17 @@ Implement and validate using actual PostgreSQL, Next.js HTTP/RSC/HTML and a deve
 ## Engineering implementation update — 7 November 2026
 
 The [v1.2 engineering review](M3-PRIVATE-BUYER-REVIEW.md) now records qualification, immutable seller-consented profiles, private catalog barriers and actual test evidence. The earlier NOT IMPLEMENTED status is historical. All unresolved founder/compliance decisions above remain unresolved; no real eligibility standards or contractual terms were invented. Real admissions and real disclosure authorization are hard-disabled. Fictional operator-created policies in the disposable loopback test database exercise the mechanics only. Human reassessment and M3 acceptance remain pending.
+
+## Founder Q1–Q18 policy closure — 7 November 2026
+
+**Source of current truth:** [Buyer Verification, Confidentiality and Seller Disclosure Policy](../../docs/BUYER-VERIFICATION-POLICY.md), founder decision v1.0; SPEC v1.3 §7.1. All 18 founder-selected answers are recorded verbatim in substance, with explicit reconciliation of support-email appeals vs secure portal submission and unrestricted price-band visibility vs evidence-based entry qualification.
+
+| Decision groups | Founder direction now decided | Still blocking real operations |
+| --- | --- | --- |
+| Q1–4 and Q11, Q14–15 | Individuals/organizations, tiered identity/intent then credible capacity, specialist-admin approval, **six-month** renewable term, flexible audited evidence, organization/representative authority and ability to buy at least one Starter business | Dedicated reviewer privileges, evidence standards and real verified proof ingestion, six-month expiry/recheck implementation |
+| Q5–6 and Q12–13 | Rejection reconsideration starts with official support email; **sensitive docs through secure account portal**; manual or future reviewed AI assistance; platform confidentiality agreement before browse plus per-listing due-diligence NDA; legal retention for renewals/audits | Owned mailbox, secure upload/scanning/encrypted scoped storage, actual counsel-approved terms and retention duration; no automatic AI approval |
+| Q7–8 and Q16 | Seller may exclude identified direct competitors; buyers declare and update business affiliations; all other qualified buyers can view the **entire ₹5–₹50 lakh range**, regardless of buyer budget | Per-listing exclusions/relationship changes need new negative authorization tests, competitor policy/appeal SOP |
+| Q9–10 | Anonymous seller view aggregates, buyer identity on explicit inquiry only; immediate temporary suspension for credible serious misuse with documented investigation and outcomes | Safe aggregation, inquiry identity rules, incident review/case audit and delivery at assigned milestones |
+| Q17–18 | Exact seller preview + affirmative consent + administrator review; automatic catalog access after specialized approval, complete checks and platform confidentiality acceptance, **subject to seller competitor restrictions** | Existing preview/consent tested only with fictional fixtures; add new platform-term, exclusion and activation tests before M3 gate |
+
+**Gate effect:** Founder decisions resolve **product-choice uncertainty**, not the engineering or legal evidence requirements. Existing v1.2 development/compiled-production 44/44 suites predate this addendum. All 17 new v1.3 acceptance requirements are **NOT WRITTEN**; 132 IDs total. **SEC-025 and OPS-021 remain BLOCKED**, no M3 merge/deploy/M4/external admission. Treat real evidence intake as dependent on M5a-compatible scanning/private storage and founder-approved gate sequencing; never bypass a security gate to collect documents prematurely.
