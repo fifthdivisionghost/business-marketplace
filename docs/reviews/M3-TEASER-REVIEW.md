@@ -80,14 +80,22 @@ Final suite screenshots: [desktop](evidence/M3-desktop.png), [320px mobile](evid
 
 This engineering browser walkthrough is not the required human confidentiality review and does not close SEC-025.
 
-## Human review record — intentionally incomplete
+## Human review record — preliminary decisions; mandatory assessment incomplete
 
-- Reviewer identity/role: **PENDING — no human review supplied**.
-- Review date: **PENDING**.
-- Per-example final suppression/generalization/rejection decision and rationale: **PENDING**.
-- Inspection of API, HTML/RSC, metadata/cache behavior and cumulative public history: **PENDING**.
-- Accepted residual risks and any required changes: **PENDING**.
-- Explicit M3 gate approval: **NOT RECEIVED**. SEC-025 is blocked until attributable evidence and decisions are recorded; do not substitute an agent's fictional fixture checklist for this record.
+On **7 November 2026 (Asia/Kolkata)**, the project decision-maker supplied the four decisions below during an interactive ChatGPT review of the fictional scenarios. Attribution: **project founder/operator, as represented by the conversation participant**; independent identity verification, formal reviewer attestation, and final sign-off have **not** occurred. These are *human-selected preliminary decisions*, not completed factual assessments of real sellers or evidence that any teaser is safe to publish.
+
+| Fictional case | Human-selected preliminary decision | Decision rationale | Outstanding assessment and residual risk | Publication |
+| --- | --- | --- | --- | --- |
+| **1. Juniper Loom Repair** | **Request additional assessment** | A unique loom-repair business, retirement rumor, and the mandatory ₹10L–<₹25L public price band may enable identification despite hiding town and annual revenue. | Evaluate the plausible outside-knowledge set, small-cohort uniqueness, the remaining price-band clue, and seller confidentiality requirements. If those cannot be satisfied, reject publication rather than assuming suppression is sufficient. | **NOT APPROVED** |
+| **2. Copper Finch Foods** | **Request stronger suppression and reassessment** | Supplier catalogs and earlier advertisements may connect an otherwise generic FOOD + WEST + ₹25L–₹50L teaser to the only relevant bakery. | Assess withholding both public category and region, as well as revenue, and evaluate cumulative outside data and the mandatory price band. Reject if the listing remains identifiable or exceeds seller-accepted confidentiality risk. | **NOT APPROVED** |
+| **3. Northstar Precision** | **Request additional assessment before publication** | Specialist trade directories and a sale rumor may identify a unique manufacturer even when category and region are hidden. Monthly ₹8,12,345 revenue must **not** be extrapolated or disclosed as annual revenue. | Review price-band uniqueness (₹25L–₹50L), outside trade information, seller confidentiality terms, and whether any sufficiently safe teaser is possible; otherwise reject. | **NOT APPROVED** |
+| **4. Saffron Cycle Services** | **Request cumulative disclosure assessment before republication** | An unchanged public listing ID links revised, suppressed details to earlier publicly visible region/revenue, including information retained by scrapers. | Compare prior published projections and possible copies, assess full disclosure history and seller expectations. Suppression cannot erase previously obtained data; withhold republication or reject if the residual risk remains unacceptable. | **REPUBLICATION NOT APPROVED** |
+
+**Scope of the human input:** The participant selected four conservative hold/reassessment decisions after reviewing explanations of the invented scenarios. No real-business investigative review, outside-source checks, seller consultation, empirical uniqueness testing, inspection of cumulative historical copies, or final per-example publish/reject decisions were provided. The engineering proposals in the preceding table remain proposals, not approved disclosure policies.
+
+**Outstanding formal review items:** Confirm an accountable reviewer identity/role and dated attestation; complete and document the additional confidentiality analyses for all four examples; review actual unauthenticated JSON, HTML/RSC, metadata/cache and filter-combination surfaces and historical public-ID linkage from a human disclosure-risk perspective; determine final field-suppression or rejection choices with rationales and accepted residual risks; and record an explicit M3 gate decision. Automated 40/40 test reports do not substitute for these judgments.
+
+**Gate status:** **SEC-025 remains BLOCKED; M3 human review incomplete; no M3 merge, deployment, public release or M4 authorization.**
 
 ## Remaining risks and next gate
 
