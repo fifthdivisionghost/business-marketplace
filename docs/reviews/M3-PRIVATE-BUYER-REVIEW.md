@@ -1,5 +1,8 @@
 # M3 SPEC v1.2 — private-buyer engineering review
 
+> **SPEC 1.3 founder policy addendum (7 November 2026):** The founder subsequently confirmed **18** buyer-verification and disclosure policy choices. See [policy](../BUYER-VERIFICATION-POLICY.md) and [decision register](M3-PRIVATE-BUYER-DECISIONS.md). The engineering evidence and 44/44 suites **predate** the v1.3 policy. Platform-wide immutable confidentiality acceptance, specialist verification reviewer privilege, six-month renewal, affiliation/competitor restrictions and other controls are **NOT YET IMPLEMENTED OR TESTED**; 17 new acceptance IDs were appended (132 total). Secure real-buyer evidence intake depends on later file milestones; real admissions remain disabled. This report is historical engineering evidence, **not** v1.3 acceptance. SEC-025 and OPS-021 remain BLOCKED, PR #5 draft, no M4.
+
+
 7 November 2026 (Asia/Kolkata). Branch `feat/m3-public-discovery`, baseline `4f93145f67766f309aab82c1cebea7e2f6b0b1da`. PR #5 remains draft. **M3 is not accepted. Real buyer admission and real seller disclosure authorization fail closed pending operator policy and legal decisions. Human confidentiality review remains pending; M4 has not started.** The commit introducing this report identifies the milestone diff; the delivery and draft PR record its SHA.
 
 ## Implemented boundaries
