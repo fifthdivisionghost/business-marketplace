@@ -1,4 +1,5 @@
-import type { ListingBand, ListingCategory, ListingRegion, Prisma } from "../../generated/prisma/client.ts";
+import { publicDto, publicRows } from "./public.ts";
+import { Prisma } from "../../generated/prisma/client.ts";
 import { db } from "../db.ts";
 import { audit, failure, json } from "../security.ts";
 import { bands, priceBands, splitDraft } from "./fields.ts";
@@ -23,43 +24,8 @@ const detailFields = {
 } as const;
 
 export async function publicTeaser(id: string) {
-  // One statement binds the published marker, current revision, approved snapshot and seller eligibility.
-  const [teaser] = await db().$queryRaw<{
-    listingId: string; category: ListingCategory | null; region: ListingRegion | null;
-    askingPriceBand: ListingBand; revenueBand: ListingBand | null; revenuePeriod: "ANNUAL" | null;
-    fictional: boolean;
-  }[]>`
-    SELECT t."listingId", snapshot."publicCategory" AS category, snapshot."publicRegion" AS region,
-      snapshot."publicAskingPriceBand" AS "askingPriceBand", snapshot."publicRevenueBand" AS "revenueBand",
-      snapshot."publicRevenuePeriod" AS "revenuePeriod", listing.fictional
-    FROM "ListingPublicTeaser" t
-    JOIN "BusinessListing" listing ON listing.id = t."listingId" AND listing.revision = t.revision
-    JOIN "ListingReview" review ON review."listingId" = t."listingId" AND review.revision = t.revision
-    JOIN "TeaserRiskReview" risk ON risk."listingId" = t."listingId" AND risk.revision = t.revision
-    JOIN "ListingReviewSnapshot" snapshot ON snapshot."listingId" = t."listingId" AND snapshot.revision = t.revision
-    JOIN "User" seller ON seller.id = listing."sellerId"
-    JOIN "UserRole" role ON role."userId" = seller.id AND role.role = 'SELLER'
-    WHERE t."listingId" = ${id} AND listing.status = 'PUBLISHED' AND review.decision = 'APPROVED' AND review."snapshotEligible"
-      AND risk.identifiers AND risk.combination AND risk."financialBands"
-      AND snapshot."publicAskingPriceBand" IS NOT NULL
-      AND ((snapshot."publicRevenueBand" IS NULL AND snapshot."publicRevenuePeriod" IS NULL)
-        OR (snapshot."publicRevenueBand" IS NOT NULL AND snapshot."candidateRevenuePeriod" = 'ANNUAL'
-          AND snapshot."publicRevenuePeriod" = 'ANNUAL'
-          AND snapshot."publicRevenueBand" = snapshot."candidateRevenueBand"))
-      AND seller."suspendedAt" IS NULL AND seller."sellerBlockedAt" IS NULL AND seller."emailVerified"
-  `;
-  if (!teaser) return failure(404);
-  return json({
-    id: teaser.listingId,
-    status: "PUBLISHED",
-    category: teaser.category,
-    region: teaser.region,
-    askingPriceBand: priceBands[teaser.askingPriceBand],
-    revenueBand: teaser.revenueBand && bands[teaser.revenueBand],
-    revenuePeriod: teaser.revenuePeriod,
-    summary: "Operating business offered for sale. Asking price is indicative. Any revenue shown covers a full year, is seller-reported and has not been independently verified.",
-    fictional: teaser.fictional,
-  });
+  const [teaser] = await publicRows(Prisma.sql`t."listingId" = ${id}`);
+  return teaser ? json(publicDto(teaser)) : failure(404);
 }
 
 export async function ownerListing(id: string, sellerId: string) {

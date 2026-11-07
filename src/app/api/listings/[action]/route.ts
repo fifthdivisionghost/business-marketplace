@@ -8,7 +8,7 @@ import {
   approveInput, draftInput, editInput, idInput, rejectInput, versionInput,
 } from "../../../../server/listings/fields.ts";
 import {
-  changeListing, createListing, ownerListing, ownerListings, publicTeaser, reviewHistory, reviewListing, reviewListings,
+  changeListing, createListing, ownerListing, ownerListings, reviewHistory, reviewListing, reviewListings,
 } from "../../../../server/listings/service.ts";
 
 export const dynamic = "force-dynamic";
@@ -19,13 +19,13 @@ const sellerWrites = new Set(["create", "edit", "submit", "archive", "sold"]);
 
 export async function GET(request: Request, { params }: Context) {
   const { action } = await params;
+  if (action === "public") return failure(403); // Retired under SPEC 1.2, uniform for every ID and cookie.
   const admin = action === "review" || action === "queue" || action === "history";
   const collection = action === "mine" || action === "queue";
   if (!admin && !collection && action !== "owner" && action !== "public") return failure(404);
   const id = idInput.safeParse(new URL(request.url).searchParams.get("id"));
   if (!collection && !id.success) return failure(404);
   try {
-    if (action === "public" && id.success) return await publicTeaser(id.data);
     const session = await currentSession(db(), auth(), request.headers);
     if (!session) return failure(401);
     if (admin) {
