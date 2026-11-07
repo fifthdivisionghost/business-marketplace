@@ -1,6 +1,6 @@
 # Milestone plan and review history — SPEC 1.1
 
-Current gate: M2 review on the private draft PR. M1 merged into main at `4411c96`. The M0 and M1 sections below retain their historical status.
+Current gate: M3 engineering complete; human privacy review pending on the private draft PR. M1 merged into main at `4411c96`. The M0 and M1 sections below retain their historical status.
 
 Status: **M0 CONDITIONALLY APPROVED by the Founder on 5 November 2026 (Asia/Kolkata), subject to the explicit decisions and deadlines below. M1 NOT STARTED and NOT AUTHORIZED by this documentation task.** The Founder accepted the fresh prerequisite evidence from the latest M0 review, rejected E01, approved narrowed E01-R, retained D04 as a mandatory M1 design blocker and provisionally decided D05 subject to qualified legal review. This change records those decisions for PR review; it does not select storage, finalize admin authentication, implement policy or authorize application code. No environment configuration was changed or published.
 
@@ -369,3 +369,11 @@ Every new decision retains an immutable coarse candidate snapshot, and approval 
 ### Second M2 remediation
 
 Cookie authenticity is verified before database admission with the installed Better Auth context API. Four concurrent listing transactions and a bounded external queue reserve capacity for M1. Final authorization remains transaction-bound. Newly added migrations preserve available historical public projections, label unknown values explicitly and prevent legacy review decisions from gaining retroactive publication authority. See the [second remediation evidence](reviews/M2-REVIEW.md#second-security-remediation) for execution results and irreversible recovery limits.
+
+## M3 — Buyer discovery STOP gate
+
+The user explicitly authorized M3 on `feat/m3-public-discovery` after M2 merged at `8d80e82`. Before M3 implementation, final M2 follow-up changes passed 33/33 development and production tests, lint, typecheck, build and migration status. M3 adds an unauthenticated discovery endpoint and responsive server-rendered page on the private preview, reusing M2's current-revision approval predicate and strict DTO. All filters operate only on approved public fields. Public UUID ordering and keyset pagination (default 12, maximum 24) avoid precise-value or timestamp sorting. Suppressed fields do not match filters, totals/facets are omitted, metadata is fixed and responses are no-store. No schema, dependency or environment configuration changes.
+
+The [M3 review package](reviews/M3-TEASER-REVIEW.md) records five meaningful red failures, seven new real security/browser cases and final full suites of 40 passed each, with lint/typecheck/build, migration drift and dependency audit evidence. All 99 acceptance IDs and their requirement statements are retained. SEC-025 remains BLOCKED on human review; four fictional examples and proposed mitigations are review inputs only. No M3 approval is inferred. Stop after commit, push and one draft PR to main. M4 has not started; no merge or deployment.
+
+The subsequent requested interactive browser review found and fixed inconsistent account/workspace styling, undersized mobile controls, a missing return-to-discovery link and a raw signed-out HTTP error. These presentation-only follow-ups are included in M3; all existing authorization rules remain unchanged. Desktop, tablet and narrow-mobile rendering and actual navigation/filter interactions were checked, with final suites rerun.

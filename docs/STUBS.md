@@ -6,7 +6,7 @@ M0 was conditionally approved. M1 merged at `4411c96`. M2 provides a private sel
 | --- | --- |
 | M1 boundary | Local-only administrator and email access. No automated reset for a lost mailbox, exhausted recovery codes or abandoned enrollment. No production email provider, public endpoint or production administrator activation. |
 | M2 boundary | Local administrator review only. The fictional seed is an unpublished draft. Evidence is a private description until the M5 file milestones. |
-| M3 | Banded discovery, filtering/sorting/pagination, empty/error/responsive views and actual leakage/re-identification checks |
+| M3 boundary | Discovery, band/coarse-region filters, bounded public-ID pagination, responsive UI and automated leakage checks implemented. Dated human re-identification review and explicit M3 gate approval remain absent; SEC-025 BLOCKED. See [review inputs](reviews/M3-TEASER-REVIEW.md). |
 | M4 | Immutable NDA artifacts/acceptances, scoped seller grants, expiry/revocation/supersession and reusable authorization |
 | M5a | Approved private object store, upload validation/quarantine, real ClamAV/signature checks, scan persistence, measured capacity and failure tests |
 | M5b | Seller file release, scoped download gateway, real streaming cancellation and persisted delivery audit |

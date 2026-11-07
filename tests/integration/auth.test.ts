@@ -691,7 +691,7 @@ describe("M2 listings over real HTTP and PostgreSQL", () => {
       anonymous.setDefaultTimeout(6_000);
       await anonymous.goto(origin + "/listings");
       await anonymous.getByRole("button", { name: "Seller listings" }).click();
-      await anonymous.getByText("Request unavailable (HTTP 401).").waitFor();
+      await anonymous.getByText("Sign in using Account and sign-in to open this workspace.").waitFor();
       expect(await anonymous.content()).not.toContain(privateMarker);
     } finally {
       await browser.close();
@@ -997,4 +997,217 @@ test("restricted role cannot shadow review eligibility or forge revenue bands", 
     "candidateRevenueBand", "candidateRevenuePeriod", "publicAskingPriceBand", "publicRevenueBand", "publicRevenuePeriod"
   ) VALUES (${id}, 1, 'SERVICES', 'WEST', 'FROM_10L', 'FROM_10L',
     'ANNUAL', 'FROM_10L', 'FROM_50L', 'ANNUAL')`).rejects.toThrow();
+});
+
+// M3 fixtures are fictional and pass through the real M2 review/publication HTTP path.
+describe("M3 discovery", () => {
+  let seller: Account;
+  let admin: Account;
+  let visible: string;
+  let suppressed: string;
+  const fixtures: string[] = [];
+  const query = (q = "", headers: Record<string, string> = {}) => fetch(`${origin}/api/discovery${q ? `?${q}` : ""}`, { headers });
+  const ids = async (q = "") => {
+    const response = await query(q);
+    expect(response.status).toBe(200);
+    return (await response.json()).items.map((x: { id: string }) => x.id) as string[];
+  };
+  beforeAll(async () => {
+    await db.businessListing.updateMany({ where: { status: "PUBLISHED" }, data: { status: "ARCHIVED" } });
+    seller = await listingSeller();
+    admin = await login();
+    await grantAdmin(admin);
+    await proveListingAdmin(admin);
+    for (let i = 0; i < 5; i++) {
+      const id = await createListing(seller);
+      fixtures.push(id);
+      await db.businessListing.update({ where: { id }, data: { fictional: true } });
+      expect((await listingPost("submit", { id, revision: 1, mutationVersion: 1 }, seller.cookie)).status).toBe(200);
+      expect((await listingPost("approve", {
+        id, revision: 1, mutationVersion: 2,
+        checklist: { identifiers: true, combination: true, financialBands: true },
+        suppressCategory: i === 1, suppressRegion: i === 1, suppressRevenue: i === 1,
+        residualRisk: "Fictional M3 fixture. Outside knowledge remains a risk.",
+      }, admin.cookie)).status).toBe(200);
+      expect((await listingPost("publish", { id, revision: 1, mutationVersion: 3 }, admin.cookie)).status).toBe(200);
+    }
+    [visible, suppressed] = fixtures;
+  }, 30_000);
+
+  test("SEC-023 no-leak-surfaces: unauthenticated JSON HTML RSC metadata and caches", async () => {
+    const response = await query();
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toContain("no-store");
+    expect(response.headers.get("etag")).toBeNull();
+    const body = await response.json();
+    expect(Object.keys(body).sort()).toEqual(["items", "nextCursor"]);
+    const teaser = body.items.find((x: { id: string }) => x.id === visible);
+    expect(teaser).toEqual(await (await listingGet("public", visible)).json());
+    expect(Object.keys(teaser).sort()).toEqual(["askingPriceBand", "category", "fictional", "id", "region", "revenueBand", "revenuePeriod", "status", "summary"]);
+    for (const headers of [{}, { rsc: "1" }, { "cache-control": "max-age=3600", "if-none-match": "*" }]) {
+      const page = await fetch(`${origin}/discovery`, { headers: headers as Record<string,string> });
+      expect(page.status).toBe(200);
+      expect(page.headers.get("cache-control")).toContain("no-store");
+      if ("rsc" in headers) expect(page.headers.get("content-type")).toContain("text/x-component");
+      const text = await page.text();
+      expect(text).toContain(visible);
+      expect(text).not.toMatch(/fictional-private-customer|1234567|2345678|Fictional Lane|owner@example.test|Fictional owner/);
+      expect(text).not.toContain(seller.id);
+      if (!("rsc" in headers)) {
+        expect(text).toContain("Browse businesses | Starter Marketplace");
+        expect(text).toMatch(/noindex/);
+      }
+    }
+    expect(JSON.stringify(body)).not.toContain(privateMarker);
+    expect(log.join("")).not.toContain(privateMarker);
+  });
+
+  test("SEC-024 malformed inputs reject uniformly without echo or precision probes", async () => {
+    for (const q of ["askingPrice=1234567", "minPrice=1", "region=FictionalLane", "category=SERVICES&category=FOOD",
+      "limit=0", "limit=25", "limit=1.5", "limit=999999999", "sort=revenue", "cursor=not-a-uuid",
+      "revenueBand=2345678", "q=fictional-private-customer-8219", "category=SERVICES%27%20OR%201=1--"] ) {
+      const response = await query(q);
+      expect(response.status, q).toBe(400);
+      expect(await response.json()).toEqual({ error: "Invalid request" });
+      expect(response.headers.get("cache-control")).toContain("no-store");
+    }
+    const page = await fetch(`${origin}/discovery?askingPrice=1234567`);
+    expect(page.status).toBe(400);
+    expect(await page.text()).not.toContain("1234567");
+    expect((await fetch(`${origin}/api/discovery`, { method: "POST" })).status).toBe(405);
+  });
+
+  test("SEC-024 SEC-025 no-filter-differentials and reidentification-regressions", async () => {
+    // All 16 subsets exercise conjunctions; suppression must never match candidate fields.
+    const filters = ["category=SERVICES", "region=WEST", "askingPriceBand=FROM_10L", "revenueBand=FROM_10L"];
+    const before = [];
+    for (let mask = 0; mask < 16; mask++) {
+      const q = filters.filter((_, i) => mask & (1 << i)).join("&");
+      const response = await query(q);
+      expect(response.status).toBe(200);
+      const body = await response.json();
+      expect(body.items.map((x: { id: string }) => x.id)).toContain(visible);
+      if (mask & 11) expect(body.items.map((x: { id: string }) => x.id)).not.toContain(suppressed);
+      before.push({ q, body });
+    }
+    // Change only private figures/location: no count, order, cursor or response may change.
+    await db.listingConfidentialDetail.update({ where: { listingId: visible }, data: {
+      askingPrice: 1_999_991, revenue: 2_499_991, exactLocation: "Different fictional precise address",
+    } });
+    for (const { q, body } of before) expect(await (await query(q)).json()).toEqual(body);
+    for (const q of ["category=FOOD", "region=NORTH", "askingPriceBand=FROM_5L", "revenueBand=BELOW_5L",
+      "region=NORTH&category=FOOD&revenueBand=FROM_1CR"]) {
+      expect(await ids(q)).not.toContain(visible);
+    }
+  });
+
+  test("FUNC-010 FUNC-011 browse-filter pagination-sort is bounded and stable", async () => {
+    for (const sort of ["id-asc", "id-desc"]) {
+      let cursor: string | null = null;
+      const seen: string[] = [];
+      for (let page = 0; page < 30; page++) {
+        const q = `limit=2&sort=${sort}${cursor ? `&cursor=${cursor}` : ""}`;
+        const response = await query(q);
+        expect(response.status).toBe(200);
+        const body = await response.json();
+        expect(body.items.length).toBeLessThanOrEqual(2);
+        expect(await (await query(q)).json()).toEqual(body);
+        seen.push(...body.items.map((x: { id: string }) => x.id));
+        cursor = body.nextCursor;
+        if (!cursor) break;
+      }
+      expect(cursor).toBeNull();
+      expect(new Set(seen).size).toBe(seen.length);
+      const ordered = [...seen].sort();
+      expect(seen).toEqual(sort === "id-asc" ? ordered : ordered.reverse());
+      expect(seen).toEqual(expect.arrayContaining(fixtures));
+    }
+    const empty = await query("cursor=ffffffff-ffff-4fff-bfff-ffffffffffff&sort=id-asc");
+    expect(await empty.json()).toEqual({ items: [], nextCursor: null });
+  });
+
+  test("SEC-023 stale approvals suspended listings and sellers vanish from warmed responses", async () => {
+    expect(await ids()).toContain(visible);
+    const draft = await createListing(seller);
+    expect(await ids()).not.toContain(draft);
+    for (const status of ["DRAFT", "SUBMITTED", "APPROVED", "REJECTED", "SUSPENDED", "ARCHIVED"] as const) {
+      await db.businessListing.update({ where: { id: visible }, data: { status } });
+      expect(await ids()).not.toContain(visible);
+    }
+    await db.businessListing.update({ where: { id: visible }, data: { status: "PUBLISHED" } });
+    await db.listingReview.update({ where: { listingId_revision: { listingId: visible, revision: 1 } }, data: { snapshotEligible: false } });
+    expect(await ids()).not.toContain(visible);
+    await db.listingReview.update({ where: { listingId_revision: { listingId: visible, revision: 1 } }, data: { snapshotEligible: true } });
+    await db.userRole.delete({ where: { userId_role: { userId: seller.id, role: "SELLER" } } });
+    expect((await ids()).filter(id => fixtures.includes(id))).toEqual([]);
+    await db.userRole.create({ data: { userId: seller.id, role: "SELLER" } });
+    await db.businessListing.update({ where: { id: visible }, data: { revision: { increment: 1 } } });
+    expect(await ids()).not.toContain(visible);
+    await db.businessListing.update({ where: { id: visible }, data: { revision: { decrement: 1 } } });
+    expect((await listingPost("suspend", { id: fixtures[2], revision: 1, mutationVersion: 4 }, admin.cookie)).status).toBe(200);
+    expect(await ids()).not.toContain(fixtures[2]);
+    await db.user.update({ where: { id: seller.id }, data: { suspendedAt: new Date() } });
+    expect((await ids()).filter(id => fixtures.includes(id))).toEqual([]);
+    for (const headers of [{}, { rsc: "1" }]) {
+      const response = await fetch(`${origin}/discovery`, { headers: headers as Record<string, string> });
+      const text = await response.text();
+      for (const id of fixtures) expect(text).not.toContain(id);
+    }
+    await db.user.update({ where: { id: seller.id }, data: { suspendedAt: null } });
+  });
+
+  test("SEC-023 query needs no confidential-table access and DB errors are generic", async () => {
+    await db.$executeRawUnsafe('REVOKE SELECT ON "ListingConfidentialDetail" FROM marketplace_app');
+    try { expect(await ids()).toContain(visible); }
+    finally { await db.$executeRawUnsafe('GRANT SELECT ON "ListingConfidentialDetail" TO marketplace_app'); }
+    await db.$executeRawUnsafe('REVOKE SELECT ON "ListingPublicTeaser" FROM marketplace_app');
+    try {
+      const response = await query();
+      expect(response.status).toBe(503);
+      expect(response.headers.get("cache-control")).toContain("no-store");
+      expect(await response.json()).toEqual({ error: "Service unavailable" });
+      const page = await fetch(`${origin}/discovery`);
+      const text = await page.text();
+      expect(text).toContain("Discovery is temporarily unavailable");
+      expect(text).not.toMatch(/permission denied|SELECT |ListingPublicTeaser|PrismaClient/);
+    } finally { await db.$executeRawUnsafe('GRANT SELECT ON "ListingPublicTeaser" TO marketplace_app'); }
+  });
+
+  test("FUNC-012 responsive-web: keyboard filters, paging, empty and error states", async () => {
+    const expectedMatches = (await ids("category=SERVICES&region=WEST")).length;
+    const browser = await chromium.launch({ headless: true });
+    try {
+      for (const viewport of [{ width: 1280, height: 900 }, { width: 768, height: 1024 }, { width: 390, height: 844 }, { width: 320, height: 740 }]) {
+        const page = await browser.newPage({ viewport });
+        page.setDefaultTimeout(5000);
+        await page.goto(`${origin}/discovery?limit=2`);
+        await page.getByRole("heading", { name: "Find your next business" }).waitFor();
+        expect(await page.locator("article").count()).toBe(2);
+        expect(await page.locator("body").evaluate(el => el.scrollWidth <= window.innerWidth)).toBe(true);
+        await page.keyboard.press("Tab");
+        expect(await page.getByRole("link", { name: "Skip to results" }).evaluate(el => el === document.activeElement)).toBe(true);
+        await page.keyboard.press("Enter");
+        expect(await page.locator("#results").evaluate(el => el === document.activeElement)).toBe(true);
+        const first = await page.locator("article").allTextContents();
+        await page.getByRole("link", { name: "Next page", exact: true }).click();
+        expect(await page.locator("article").allTextContents()).not.toEqual(first);
+        await page.getByRole("link", { name: "Back to first page" }).click();
+        expect(await page.locator("article").allTextContents()).toEqual(first);
+        await page.getByLabel("Category", { exact: true }).selectOption("SERVICES");
+        await page.getByLabel("Broad region").selectOption("WEST");
+        await page.getByRole("button", { name: "Apply filters" }).click();
+        expect(page.url()).toContain("category=SERVICES");
+        expect(await page.locator("article").count()).toBe(expectedMatches);
+        expect(await page.locator("body").innerText()).toMatch(/fictional demo/i);
+        await page.screenshot({ path: `/tmp/m3-discovery-${viewport.width}.png`, fullPage: true });
+        await page.getByLabel("Category", { exact: true }).selectOption("FOOD");
+        await page.getByRole("button", { name: "Apply filters" }).click();
+        expect(await page.getByRole("status").innerText()).toContain("No published teasers");
+        await page.goto(`${origin}/discovery?region=precise-address`);
+        expect(await page.getByRole("heading", { name: "Invalid filters" }).count()).toBe(1);
+        await page.close();
+      }
+    } finally { await browser.close(); }
+  }, 30_000);
+
 });

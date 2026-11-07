@@ -1,24 +1,51 @@
-:root {
-  color-scheme: light dark;
-  font-family: system-ui, sans-serif;
-}
-main {
-  max-width: 44rem;
-  margin: 3rem auto;
-  padding: 0 1rem;
-}
-form, section {
-  margin-block: 1rem;
-}
-label {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-button, input {
-  font: inherit;
-  margin: 0.25rem;
-}
-code {
-  overflow-wrap: anywhere;
-}
+* { box-sizing: border-box; }
+:root { color-scheme: light; font-family: system-ui, sans-serif; color: #172c29; background: #f5f5ef; }
+body { margin: 0; }
+main { max-width: 46rem; margin: 3rem auto; padding: 0 1rem; }
+p { line-height: 1.6; }
+h1 { line-height: 1.15; letter-spacing: -.03em; }
+a { color: #175e50; text-underline-offset: .2em; }
+nav { display: flex; flex-wrap: wrap; gap: 1.5rem; margin-block: 1.5rem; }
+form, section { margin-block: 1rem; }
+label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .5rem; max-width: 100%; }
+button, input, select, textarea { font: inherit; max-width: 100%; }
+button, input:not([type="checkbox"]), select { min-height: 2.8rem; border: 1px solid #687f74; border-radius: .35rem; padding: .6rem; }
+button { margin: .25rem; background: #175e50; color: white; cursor: pointer; }
+button:disabled { opacity: .6; cursor: wait; }
+input, select, textarea { background: white; color: #172c29; }
+textarea { width: 100%; min-height: 5rem; padding: .6rem; border: 1px solid #687f74; border-radius: .35rem; }
+fieldset { min-width: 0; border: 1px solid #c4cec6; border-radius: .75rem; padding: 1rem; margin-block: 1rem; }
+legend { font-weight: 650; padding-inline: .25rem; }
+code { overflow-wrap: anywhere; }
+:focus-visible { outline: 3px solid #9b5211; outline-offset: 4px; }
+.account-panel { background: white; border: 1px solid #c4cec6; border-radius: .75rem; padding: 1.5rem; margin-block: 2rem; }
+.account-panel h2 { margin-top: 0; }
+@media (max-width: 520px) { main { margin-top: 1.5rem; } }
+
+.discovery { max-width: 72rem; color: #172c29; }
+body:has(.discovery) { background: #f5f5ef; color-scheme: light; }
+.discovery a { color: #175e50; text-underline-offset: .2em; }
+.discovery nav { display: flex; flex-wrap: wrap; gap: 1.5rem; margin-block: 1.5rem; }
+.discovery header { max-width: 48rem; margin-block: 3rem 2rem; }
+.discovery h1 { font-size: clamp(2rem, 5vw, 3.5rem); line-height: 1.1; letter-spacing: -.04em; }
+.discovery p { line-height: 1.6; }
+.discovery .eyebrow { font-size: .8rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.discovery-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; padding: 1.5rem; background: #fff; border: 1px solid #c4cec6; border-radius: .75rem; }
+.discovery-filters .filter-field { display: flex; flex-direction: column; gap: .5rem; }
+.discovery-filters label { font-size: .9rem; font-weight: 600; }
+.discovery select, .discovery button { font: inherit; min-height: 2.8rem; border-radius: .35rem; border: 1px solid #687f74; padding: .6rem; width: 100%; margin: 0; }
+.discovery button { background: #175e50; color: white; cursor: pointer; }
+.discovery .filter-actions { display: flex; align-items: center; gap: 1rem; }
+.discovery .filter-actions a { white-space: nowrap; }
+.discovery :focus-visible { outline: 3px solid #9b5211; outline-offset: 4px; }
+.discovery .skip-link { position: absolute; left: -10000px; }
+.discovery .skip-link:focus { position: static; }
+.teaser-grid { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; }
+.teaser-grid li { background: white; border: 1px solid #c4cec6; border-radius: .75rem; padding: 1.5rem; }
+.teaser-grid h3 { font-size: 1.4rem; margin-block: .75rem; }
+.teaser-grid dt { font-size: .85rem; margin-top: 1rem; }
+.teaser-grid dd { font-size: 1.15rem; font-weight: 650; margin: .3rem 0; }
+.teaser-summary, .reference { font-size: .8rem; }
+.reference { overflow-wrap: anywhere; color: #475b52; }
+@media (max-width: 800px) { .teaser-grid, .discovery-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .teaser-grid, .discovery-filters { grid-template-columns: 1fr; } .discovery { margin-top: 1.5rem; } }

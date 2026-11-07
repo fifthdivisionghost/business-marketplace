@@ -50,3 +50,9 @@ The browser test uses Playwright's pinned Chromium. `M1_TEST_PRODUCTION=1` runs 
 After enabling the seller role from the account page, open the listing workspace to create and submit a Starter listing. Use the local administrator workflow above to enroll and verify MFA before opening the review queue. An administrator reviews the controlled candidate, may suppress fields or reject it, then publishes the approved revision in a separate action. An approved and published teaser is available by ID at `/api/listings/public?id=<id>` on the private preview.
 
 The M2 tests run with the same disposable database and test commands as M1. See the [M2 review package](docs/reviews/M2-REVIEW.md) for setup, transition rules and evidence.
+
+## M3 buyer discovery
+
+Open `/discovery` on the private local preview to browse currently approved, published teasers. Filter by category, broad region, indicative asking-price band and seller-reported annual revenue band. Withheld fields do not match filters. The unauthenticated `/api/discovery` endpoint accepts those four enum filters, `sort=id-asc|id-desc`, `limit=1..24` (default 12), and a UUID `cursor`; it returns `items` and `nextCursor`. Sorting uses public reference, not precise financial values or publication time. Unknown or duplicate parameters are rejected.
+
+Run the same complete development and production suites above. M3 adds seven direct HTTP/database/browser cases, including real failure and suppression probes. All data must remain private until the M7 release gate. [M3 engineering evidence and fictional privacy-review inputs](docs/reviews/M3-TEASER-REVIEW.md) are ready for human review; no human review or M3 approval is claimed. M4 has not started.

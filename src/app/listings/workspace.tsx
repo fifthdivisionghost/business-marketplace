@@ -50,7 +50,9 @@ async function request<T>(action: string, id?: string, payload?: object): Promis
   });
   if (!response.ok) throw new Error(response.status === 409
     ? "This action is unavailable for the current revision. Reload the workspace."
-    : `Request unavailable (HTTP ${response.status}).`);
+    : response.status === 401 ? "Sign in using Account and sign-in to open this workspace."
+    : response.status === 403 ? "This workspace requires the appropriate seller or administrator access."
+    : "The workspace is temporarily unavailable. Please try again.");
   return response.json() as Promise<T>;
 }
 

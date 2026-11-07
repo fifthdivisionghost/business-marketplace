@@ -91,3 +91,11 @@ R07 now includes atomic lifecycle versioning, immutable coarse review snapshots,
 R01/R15 now include cryptographic cookie admission using the installed Better Auth context verifier and bounded listing admission outside the shared PostgreSQL pool. Current authorization is still checked inside the transaction. The private per-process capacity guard reserves database connections for M1. Deployment capacity and M7 distributed abuse limits remain open.
 
 R07 includes immutable legacy public projections captured before pending destructive upgrades. Where the prior hardening migration already deleted the sole copy, recovery requires a backup. Unknown historical candidate values and reporting periods remain null. Existing decisions require fresh review before publication, and restricted-role insertion of contradictory or retroactive approval snapshots is denied. The public read also validates period consistency.
+
+## M3 discovery engineering evidence — human review pending
+
+R07 now has real unauthenticated JSON/HTML/RSC/metadata/cache, filter-combination and private-value differential checks. Discovery shares M2's strict approved projection, never reads the confidential table, uses only public band/region/category filters and public-ID ordering, and rejects unknown/precise query controls. Both complete suites passed 40 tests. [M3 review and examples](reviews/M3-TEASER-REVIEW.md)
+
+R07 remains OPEN for human privacy review: all four fictional examples, their proposed suppression/generalization/rejection choices, cumulative disclosure and residual risks need attributable human decisions. SEC-025 remains BLOCKED. Small public cohorts and outside knowledge can identify sellers; no-store cannot retract prior copies. No totals are exposed, but public records remain enumerable. Stable public IDs enable historical linkage. The mandatory asking-price band may itself be too revealing, requiring rejection rather than publication. No anonymity or constant-time guarantee is made.
+
+R16 remains OPEN until M7 distributed rate limiting. Bounded result pages do not prove production query capacity or prevent scraping. Keep all prerelease access private. No human review, public-release approval, deployment or M4 work occurred.

@@ -1,0 +1,118 @@
+
+> business-marketplace@0.1.0 test
+> node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run tests/integration/auth.test.ts -t M3 discovery
+
+
+ RUN  v5.1.0 /Users/manthanrajput/Projects/business-marketplace
+
+ ❯ tests/integration/auth.test.ts (33 tests | 5 failed | 28 skipped) 3006ms
+   ❯ M3 discovery (5)
+     × SEC-023 no-leak-surfaces: unauthenticated JSON HTML RSC metadata and caches 83ms
+     × SEC-024 malformed inputs reject uniformly without echo or precision probes 11ms
+     × SEC-024 SEC-025 no-filter-differentials and reidentification-regressions 9ms
+     × FUNC-010 FUNC-011 browse-filter pagination-sort is bounded and stable 9ms
+     × SEC-023 stale approvals suspended listings and sellers vanish from warmed responses 9ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/auth.test.ts > M3 discovery > SEC-023 no-leak-surfaces: unauthenticated JSON HTML RSC metadata and caches
+AssertionError: expected 404 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 404
+
+ ❯ tests/integration/auth.test.ts:1037:29
+    1035|   test("SEC-023 no-leak-surfaces: unauthenticated JSON HTML RSC metada…
+    1036|     const response = await query();
+    1037|     expect(response.status).toBe(200);
+       |                             ^
+    1038|     expect(response.headers.get("cache-control")).toContain("no-store"…
+    1039|     expect(response.headers.get("etag")).toBeNull();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  tests/integration/auth.test.ts > M3 discovery > SEC-024 malformed inputs reject uniformly without echo or precision probes
+AssertionError: askingPrice=1234567: expected 404 to be 400 // Object.is equality
+
+- Expected
++ Received
+
+- 400
++ 404
+
+ ❯ tests/integration/auth.test.ts:1068:34
+    1066|       "revenueBand=2345678", "q=fictional-private-customer-8219", "cat…
+    1067|       const response = await query(q);
+    1068|       expect(response.status, q).toBe(400);
+       |                                  ^
+    1069|       expect(await response.json()).toEqual({ error: "Invalid request"…
+    1070|       expect(response.headers.get("cache-control")).toContain("no-stor…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  tests/integration/auth.test.ts > M3 discovery > SEC-024 SEC-025 no-filter-differentials and reidentification-regressions
+AssertionError: expected 404 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 404
+
+ ❯ tests/integration/auth.test.ts:1085:31
+    1083|       const q = filters.filter((_, i) => mask & (1 << i)).join("&");
+    1084|       const response = await query(q);
+    1085|       expect(response.status).toBe(200);
+       |                               ^
+    1086|       const body = await response.json();
+    1087|       expect(body.items.map((x: { id: string }) => x.id)).toContain(vi…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  tests/integration/auth.test.ts > M3 discovery > FUNC-010 FUNC-011 browse-filter pagination-sort is bounded and stable
+AssertionError: expected 404 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 404
+
+ ❯ tests/integration/auth.test.ts:1106:33
+    1104|         const q = `limit=2&sort=${sort}${cursor ? `&cursor=${cursor}` …
+    1105|         const response = await query(q);
+    1106|         expect(response.status).toBe(200);
+       |                                 ^
+    1107|         const body = await response.json();
+    1108|         expect(body.items.length).toBeLessThanOrEqual(2);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  tests/integration/auth.test.ts > M3 discovery > SEC-023 stale approvals suspended listings and sellers vanish from warmed responses
+AssertionError: expected 404 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 404
+
+ ❯ ids tests/integration/auth.test.ts:1012:29
+    1010|   const ids = async (q = "") => {
+    1011|     const response = await query(q);
+    1012|     expect(response.status).toBe(200);
+       |                             ^
+    1013|     return (await response.json()).items.map((x: { id: string }) => x.…
+    1014|   };
+ ❯ tests/integration/auth.test.ts:1125:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 28 skipped (33)
+   Start at  17:10:12
+   Duration  3.26s (tests 95%, import 4%, transform 1%)
