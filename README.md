@@ -51,7 +51,11 @@ After enabling the seller role from the account page, open the listing workspace
 
 The M2 tests run with the same disposable database and test commands as M1. See the [M2 review package](docs/reviews/M2-REVIEW.md) for setup, transition rules and evidence.
 
-## M3 buyer discovery
+## M3 v1.2 redesign — NOT YET IMPLEMENTED
+
+**Do not merge or deploy the M3 draft PR as-is.** The founder has replaced public buyer discovery with **verified, qualified-buyer-only** access and detailed seller-authorized disclosure. The current M3 routes are still accessible without buyer qualification; their former 40/40 tests verify only the superseded v1.1 design. Revised requirements and pending decisions: [SPEC v1.2](docs/SPEC.md), [plan](docs/PLAN.md), [private buyer design register](docs/reviews/M3-PRIVATE-BUYER-DECISIONS.md), and new acceptance IDs in [ACCEPTANCE](docs/ACCEPTANCE.md). Qualification and secure approved-buyer profiles are **not built**, and SEC-025 remains BLOCKED. Keep the preview loopback/private with fictional test data only.
+
+### Historical v1.1 M3 buyer discovery (not approved for release)
 
 Open `/discovery` on the private local preview to browse currently approved, published teasers. Filter by category, broad region, indicative asking-price band and seller-reported annual revenue band. Withheld fields do not match filters. The unauthenticated `/api/discovery` endpoint accepts those four enum filters, `sort=id-asc|id-desc`, `limit=1..24` (default 12), and a UUID `cursor`; it returns `items` and `nextCursor`. Sorting uses public reference, not precise financial values or publication time. Unknown or duplicate parameters are rejected.
 
