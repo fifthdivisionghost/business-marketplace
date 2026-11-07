@@ -1,13 +1,13 @@
 # Starter Business Acquisition Marketplace — Authoritative Engineering Specification
 
-**Version:** 1.1  
-**Status:** Proposed, pending M0 human approval (see Revision history at end)  
+**Version:** 1.2  
+**Status:** Founder-directed product revision on 7 November 2026. M3 implementation and security review NOT approved; see revision history and M3 STOP gate.  
 **Product scope:** India-first marketplace for acquiring operating small businesses with indicative asking prices of ₹5 lakh–₹50 lakh (Starter segment only).  
 **Source of truth:** This document supersedes chat prompts and amendments. Changes require a documented specification revision and acceptance-matrix update.
 
 ## 1. Product objective and boundaries
 
-Build a web application enabling sellers to confidentially advertise operating small businesses and buyers to discover public teasers, request access, accept an NDA, receive seller approval, review authorized confidential material, message the seller and track a deal. An administrator reviews all public teasers and performs narrowly controlled moderation.
+Build a **private, curated business-acquisition marketplace**. Unverified or unqualified users cannot browse listings. Only a currently approved, professionally and financially qualified buyer may discover seller-authorized, reviewed, decision-useful business profiles. Profiles should disclose business identity, location, financial performance, operations and material risks to such buyers with meaningful provenance; no artificial anonymity that makes serious evaluation impossible. Further restricted evidence, personal/third-party data and direct contacts use scoped due-diligence controls. Sellers give informed authorization of the qualified-buyer disclosure profile. Administrators verify buyer eligibility and review seller disclosures. **Authentication or a BUYER role is not buyer verification.**
 
 The product is **not** a verified-business directory, investment adviser, legal closing platform, lender, payment processor, or escrow provider. No claims of profitability, investment safety, regulatory compliance, independently verified financial statements or legally completed acquisitions are implied by the application.
 
@@ -18,7 +18,7 @@ The product is **not** a verified-business directory, investment adviser, legal 
 - Use only fictional and explicitly labeled demo listings in non-production seeds. Never claim real verification or transactions for demo data.
 
 ### Non-goals
-No payments, escrow, lending/financing, commission collection, AI valuation, financial or identity verification service, automatic legal ownership transfer, professional-team workspaces, per-buyer watermarks, or automated legal advice. Future capabilities should be documented, not represented as working.
+No payments, escrow, lending/financing, commission collection, AI valuation, **automated/external identity or financial verification service** (manual operator review is in scope), automatic legal ownership transfer, professional-team workspaces, per-buyer watermarks, or automated legal advice. Do not claim manual review conclusively proves a buyer's finances or a seller's claims.
 
 ## 2. Repository contract and execution protocol
 
@@ -53,7 +53,7 @@ Default: **Next.js App Router, strict TypeScript, PostgreSQL, Prisma, Better Aut
 ## 4. Cross-cutting trust and security
 
 - Server-side authentication and per-object authorization on **every** private read and mutation; never rely on UI visibility, client roles or cookies containing unverified privilege state.
-- Input validation on every write; use allowlisted response DTOs. Separate public teaser and private detail at **schema/service/API** boundaries. Do not load confidential data into public serializers, Next.js hydration payloads, metadata, caches, search indexes, error strings or logs.
+- Input validation on every write; use strictly allowlisted response DTOs. Enforce **three disclosure boundaries** at schema/service/API and HTML/RSC/cache levels: (1) anonymous/unverified landing/application, containing NO listings or identifiable business data; (2) current approved qualified-buyer listings, containing only seller-authorized and admin-reviewed decision-useful information; (3) extra-sensitive documents, contact/personal/third-party data and data-room resources accessible only under M4+ scoped grants. Never confuse login, the BUYER role or self-submitted financial claims with approval. Do not load data from a higher disclosure tier into a lower-tier serializer, Next.js hydration/metadata, caches, search indexes, errors or logs. Fail closed on approval revocation, expiry, suspension, seller withdrawal or listing revision.
 - CSRF protections for state-changing routes (including custom handlers), Origin/Fetch Metadata checks where applicable, no mutating GET, HttpOnly and Secure cookies in production, appropriate SameSite, security headers and restrictive workable CSP. Verify configuration and tests.
 - Use safe file type/size restrictions, non-guessable object keys, quarantine, scan-state persistence, least-privilege storage credentials and no public buckets.
 - Rate limit authentication and inquiry endpoints **before public beta** via PostgreSQL-backed multi-instance-compatible mechanism (M7); keep prerelease access private until operational. Document brute-force and spam risks earlier.
@@ -63,7 +63,7 @@ Default: **Next.js App Router, strict TypeScript, PostgreSQL, Prisma, Better Aut
 
 ## 5. Roles and authentication — M1 (**STOP GATE**)
 
-Roles: buyer, seller, admin. Users may have multiple roles. Only designated administrator provisioning may grant admin; no self-promotion. Define the first-admin bootstrap explicitly in PLAN (e.g., an audited operator-run CLI/migration, never an HTTP endpoint or a client-settable field), including how it is disabled or restricted in production and how it interacts with the MFA requirement. Seller ownership is linked to exactly one seller user per listing for this MVP.
+Roles: buyer, seller, admin. Users may have multiple roles. **BUYER role denotes account capability, not manual buyer qualification.** M3 must introduce independent, durable qualified-buyer approval state with audit history and current-session server checks; granting/removing BUYER alone must never unlock the marketplace. Only designated administrator provisioning may grant admin; no self-promotion. Define the first-admin bootstrap explicitly in PLAN (e.g., an audited operator-run CLI/migration, never an HTTP endpoint or a client-settable field), including how it is disabled or restricted in production and how it interacts with the MFA requirement. Seller ownership is linked to exactly one seller user per listing for this MVP.
 
 Use Better Auth **database-backed, server-revocable sessions**, not a JWT-only design that cannot be revoked immediately. Before coding, verify the exact installed Better Auth version supports DB sessions, revocation, suspension checks, Prisma/PostgreSQL integration, and MFA/recovery APIs. If secure implementation is impossible, stop with evidence rather than invent APIs.
 
@@ -81,28 +81,36 @@ Seller onboarding supports listing drafts, editing, submission for review, appro
 
 Maintain distinct data representations:
 
-**Public teaser (admin-approved only):** category, sufficiently coarse city/region (or broader when necessary), **banded** asking price and revenue, non-identifying controlled summary, immutable public ID and publication status. No exact figures, address, business name if confidential, social handle, contact details, distinctive photography, revealing customer data or unreviewed free text.
+**M2 legacy coarse teaser (admin-approved):** category, sufficiently coarse city/region (or broader when necessary), **banded** asking price and revenue, non-identifying controlled summary, immutable reference ID and publication status. This existing projection was built under v1.1 for unauthenticated public discovery; **v1.2 supersedes public availability**. Retain the safe historical projection and its test evidence, but deny anonymous access to it at the M3 gate. Never use coarse teasers as the sole information available to qualified buyers. No raw private data, personal contact, supplier/customer identities or unreviewed free text may leak to unauthorized users.
 
-**Confidential details:** identity/name, exact location/contact information, precise financial fields and periods, supporting evidence, suppliers, customers, owner identity where confidential, liabilities, contracts and operational data. Client-provided status and authorization fields must be ignored.
+**Qualified-buyer profile (new M3 reviewed snapshot):** a separate, immutable, seller-authorized and admin-reviewed projection tied to the current published listing revision. To enable informed evaluation it may disclose the actual trading/business name, city/location at the agreed level, exact indicative asking price, precisely **period-labelled seller-reported** turnover and profit/loss when actually supplied, operational highlights, assets, known material liabilities/risks, owner involvement, sale structure and reason for sale, plus explicit missing-data labels. Apply evidence/provenance badges; unverified numbers are never described as independently checked. Do **not** serialize the raw confidential-detail row, publish unreviewed free text or silently fabricate absent profit numbers. Any material undisclosed field needed for evaluation must be requested from the seller or labelled unavailable, not made up.
 
-Teaser combinations (small town + specialty + revenue, etc.) can re-identify a business. Require admin manual confidentiality review with a checklist, ability to generalize/suppress fields, and explicit residual-risk documentation. Do not promise anonymity.
+**Restricted due-diligence details (M4+):** unredacted contracts, underlying statements, private contact/owner identifiers where applicable, personal data, bank/tax details, and named customers/suppliers remain under NDA, seller-granted resource scope, consent and legal/privacy limits. Even a qualified buyer does not automatically receive unnecessary third-party personal data or unrestricted downloads. Client-provided status and authorization fields must be ignored.
+
+Teaser combinations (small town + specialty + revenue, etc.) can re-identify a business. Retain historical M2 review controls and evidence. Under v1.2, qualified-buyer profiles may intentionally identify the business **with seller authorization**, but verification is not a promise of secrecy: competitors, collusion, screenshots and onward disclosure remain threats. Require seller preview, affirmative consent to the exact buyer-visible profile, administrator review, confidentiality terms, documented residual risk and withdrawal/re-review on material edits. Public or unverified visitors must not receive identifiers or differential clues. Do not promise anonymity or perfect prevention of redistribution.
 
 No seller can approve their own listing for publication or set their own verification status. Publication must be server-enforced. Demo data must be unmistakably marked as fictional.
 
-## 7. Buyer discovery — M3 (**STOP GATE**)
+## 7. Qualified-buyer approval and private discovery — M3 (**STOP GATE**, v1.2 supersedes the v1.1 public-teaser design)
 
-Browse published public teasers; search/filter by category, city/region, asking-price **band**, revenue **band**; pagination, suitable sorting and empty/error states. Server queries must expose only approved teaser DTOs. Price/revenue and location filters must not leak precise confidential values through counts, ranges, sorting, URL parameters, caching or differentials.
+**Pre-approval:** Anonymous visitors and signed-in but unqualified users see only a generic landing/application experience. There is **no unauthenticated discovery API**, teaser-by-ID endpoint, public listing count/facets, listing HTML/RSC/metadata, autocomplete or cache/index exposing seller information. Unknown resource IDs and rejected applicants receive uniform authorization-safe responses. Search engines do not receive catalog data; `noindex` is not an access-control mechanism.
 
-**M3 review:** inspect unauthenticated endpoints, API DTOs, source of generated metadata, Next.js page payloads/caches, search/filter combinations and realistic manual re-identification examples. Test direct API attacks and data leakage, not just rendered UI. Stop for human review before M4.
+**Buyer qualification:** Before any listing browse, require an active authenticated BUYER account and a **separate current admin-approved, auditable and revocable qualified-buyer status**. The operator checks identity, professional/acquisition intent and credible financial capacity under a documented, proportionate manual policy; record reviewer, timestamp, method category, scope, expiry/recheck and decision/revocation reason without exposing raw financial/identity evidence to public logs. Self-declaration or a BUYER role alone is insufficient. `PENDING`, `REJECTED`, `EXPIRED`, `REVOKED` and `SUSPENDED` all deny. Approval/revocation are MFA-admin-controlled and audited; applicant cannot approve itself. Recheck the **current DB-backed session, active role and qualification on every protected request**, including listing reads, filters and pagination, so revocation takes effect with the unchanged cookie. Formal eligibility thresholds, acceptable evidence, retention, appeal and legal notices require documented founder/compliance decisions before a real-buyer rollout; do not pretend a verification provider exists.
+
+**Buyer-visible catalog:** Approved buyers can browse **meaningful, seller-authorized, admin-reviewed, current-revision** profiles (as defined in §6), including business identity and city where seller-approved, exact indicative price, period-labelled reported financials, operations, assets, liabilities, material risks and reason for sale as supplied. Do not force anonymous-style extreme suppression on qualified buyers. Mark each figure seller-reported/unverified or independently verified only when there is genuine review evidence. Missing financial metrics are marked missing; monthly revenue is not silently annualized. Filter by reviewed buyer-visible attributes, with bounded pagination, stable appropriate sorting, responsive accessible UI and explicit empty/error states. Buyer-visible counts and filters must never infer **restricted** data not already authorized for that buyer. Do not query raw confidential fields for discovery. Build an explicit allowlisted approved-buyer DTO/snapshot, not a raw model/JSON spread. Seller reviews and affirmatively approves disclosure before publication; stale snapshots, withdrawals, suspensions and role/qualification changes fail closed.
+
+**Due diligence and mutual trust:** Full material disclosure means providing decision-useful information and honest limits, not unrestricted access to customer PII, bank details, third-party contracts or sensitive document binaries. Keep those behind M4 NDA, per-buyer/listing/resource seller grants and M5 file controls, with no unsubstantiated financial verification or 100%-accuracy claims. Establish reasonable confidentiality obligations and an access audit for qualified-catalog reads; prevent bulk download/scraping using documented controls before any real external launch. Manual approval does not eliminate competition, insider misuse or data-copy risks.
+
+**M3 security and human review:** Prior `/api/discovery`, `/discovery`, and `/api/listings/public` must be identified and changed/removed so **all** anonymous and merely logged-in routes fail closed. Test real unauthenticated and unqualified direct HTTP, SSR, HTML, RSC, hydration, metadata, caching, URL/filter differential, forged role/qualification, stale session, revoked/expired approval, suspended account, seller revision/withdrawal, and approved-buyer positive paths. Confirm denied requests do not disclose IDs, counts, exact values, business names or DB details, including through error bodies and logs. Reassess the four fictional identity/linkage cases **under gated access and seller-approved transparency**, plus insider leak and historic-publication risks. Record reviewer/date, decisions, outstanding risk and seller disclosure rules. Existing v1.1 40/40 tests are **historical evidence only**, not acceptance of this redesign. **STOP before merging M3 or starting M4**; run real dev and production integration suites and all milestone checks.
 
 ## 8. NDA and confidential access — M4 (**STOP GATE**)
 
-Buyer requests access → buyer accepts a **specific immutable NDA version** → seller approves a **scoped access grant** → buyer can retrieve only permitted confidential listing fields. NDA acceptance **alone is never sufficient**. NDA text and legal enforceability remain `[VERIFY WITH COUNSEL]`.
+Already-qualified buyer requests access to **additional restricted due-diligence resources** → buyer accepts a **specific immutable NDA version** → seller approves a **scoped access grant** → buyer can retrieve only permitted restricted information. The decision-useful, seller-authorized M3 qualified-buyer catalog does not automatically require a per-listing NDA, but mandatory platform confidentiality terms and seller consent must precede that catalog access. NDA acceptance **alone is never sufficient**. NDA text and legal enforceability remain `[VERIFY WITH COUNSEL]`.
 
 Persist NDA content/hash/version, identity of accepter, relevant listing, timestamp and acceptance evidence, approval actor/time, grant scope, expiry and revocation metadata. Do not record a generic checkbox as automatically legally binding.
 
 One reusable, server-side permission decision must verify all of:
-1. Active authenticated buyer and applicable role.
+1. Active authenticated buyer with current BUYER role **and unexpired, unrevoked admin qualification**.
 2. Correct listing and permitted resource.
 3. Acceptance of the NDA version required for this grant. Default rule (confirm at M0/M4 review, `[VERIFY WITH COUNSEL]`): a grant is bound to the NDA version the buyer accepted when the seller approved it; publishing a new `NdaVersion` applies to new access requests only, unless an admin explicitly marks the old version superseded, in which case dependent grants stop authorizing until the buyer re-accepts. Test both paths.
 4. Active seller-approved grant for **this buyer and this listing**.
@@ -179,7 +187,7 @@ Assign and preserve identifiers in `docs/ACCEPTANCE.md` for **at least**:
 
 **Authentication and roles**: active DB session required; suspended existing session rejected next request; revoked session rejected; role removal effective; seller cannot become admin or approve own listing; admin MFA and recovery control; session cache disabled or proven safe for suspension/revocation/MFA-pending state; password-only or OAuth-only admin session rejected before MFA completes (per login method); first-admin bootstrap not reachable over HTTP.
 
-**Teaser and discovery**: draft/rejected teaser not public; public DTO strictly allowlisted; no confidential fields in JSON/HTML/metadata/cache/errors; only bands/coarse location published; unreviewed free text not public; combination-re-identification checklist; no precise financial differential through filters.
+**Teaser and discovery**: preserve v1.1 historical requirements and IDs, but supersede anonymous teaser access in v1.2. Anonymous/unverified access denied across all routes, HTML/RSC/metadata/caches/errors; separate audited qualification; immediate revocation and seller withdrawal; immutable seller-authorized/admin-reviewed qualified-buyer DTO containing decision-useful identity, location, period-labelled financials, operations and material risks; no raw restricted data or unauthorized differential; re-identification/insider misuse human review.
 
 **NDA/grants**: immutable version acceptance logged; NDA without grant denied; NDA-version change semantics tested (new requests vs superseded version); correct buyer+listing+resource grant required; wrong party/listing, expired, revoked and suspended cases denied; concurrent revocation semantics tested.
 
@@ -195,7 +203,7 @@ For each matrix entry, name the actual test and implementation after they exist;
 
 Present (1) milestone diff and commit hash; (2) important files/functions; (3) data model changes; (4) exact commands and observed test outputs, including meaningful failing red phase; (5) attack scenarios and how tests address them; (6) stubs/known risks; (7) reproducibility notes and any dependencies inaccessible due to environment; (8) explicit statement that next milestone has **not** started.
 
-At M1 specifically, show the complete request path that rejects a suspended user's already-issued session. At M3, provide manually reviewed teaser re-identification examples. At M4, show NDA/grant enforcement. At M5a, present scan-state/release separation. At M5b, provide real interrupted-stream integration evidence.
+At M1 specifically, show the complete request path that rejects a suspended user's already-issued session. At M3, provide manually reviewed seller-authorized qualified-buyer disclosure, re-identification and insider-leak scenarios, along with qualification/authorization revocation evidence. At M4, show NDA/grant enforcement. At M5a, present scan-state/release separation. At M5b, provide real interrupted-stream integration evidence.
 
 ## 17. Commercial validation, separate from software acceptance
 
@@ -203,9 +211,10 @@ Do not confuse a functioning marketplace with proven market demand. In parallel 
 
 ## 18. Immediate next instruction to Codex
 
-**Read this file first. Execute M0 only.** Inspect repo and prerequisites; build the plan, risk/stub docs and complete numbered acceptance matrix; commit M0 documentation if possible; stop for review. **Do not write M1 application code until M0 is explicitly approved.**
+**Current instruction (v1.2):** M0–M2 are historical. Keep M3 PR #5 as a draft, update implementation and tests for qualified-buyer-only access per §§4–8, and retain all previously completed milestone evidence. Perform test-first development and rerun real dev/production integration suites, lint, typecheck, build and dependency audit. Obtain the new M3 human confidentiality review. **Do not merge/deploy M3, or begin M4, until the M3 STOP gate is explicitly approved.**
 
 ## Revision history
 
+- **1.2 — 7 November 2026** — Founder-directed private, verified-professional-buyer-only discovery; seller-authorized transparent profiles, distinct manual buyer qualification and no anonymous teaser/listing access; additional approval/revocation/DTO/insider-risk tests and M3 re-review required. Supersedes v1.1 public teaser discovery while preserving M1/M2 history and permanent acceptance IDs. Approval of product direction does **not** approve implementation, verified-buyer policy, legal terms or M3 gate.
 - **1.1** — Reviewer amendments: explicit `cookieCache` disablement and Better Auth 2FA advisory; per-method MFA gating test; admin bootstrap; NDA-version change rule; email delivery path; DPDP corrigendum, Removal of Difficulties Order and Rule 8(3) retention tension flagged as UNVERIFIED; message pagination; matching acceptance items.
 - **1.0** — Initial consolidated specification.
