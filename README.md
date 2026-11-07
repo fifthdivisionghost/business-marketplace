@@ -1,3 +1,5 @@
+**SPEC 1.3 update (7 November 2026):** The founder has finalized 18 buyer-verification and seller-disclosure decisions in [the policy](docs/BUYER-VERIFICATION-POLICY.md). The existing M3 v1.2 fictional-only implementation and reported 44/44 checks **do not validate the 17 added policy requirements** (132 permanent IDs in [ACCEPTANCE](docs/ACCEPTANCE.md)). Platform-wide versioned confidentiality acceptance, specialist admin role, six-month review, seller competitor blocks, secure buyer evidence intake and later seller analytics remain pending. SEC-025/OPS-021 BLOCKED; keep PR #5 draft, unmerged, non-deployed, no real applicants.
+
 # Starter Business Acquisition Marketplace
 
 India-first marketplace foundation for operating businesses with indicative asking prices ₹5 lakh–₹50 lakh. M1 provides a private local authentication preview. See the [specification](docs/SPEC.md), [plan](docs/PLAN.md), [acceptance contract](docs/ACCEPTANCE.md), [risk register](docs/RISKS.md) and [unimplemented scope](docs/STUBS.md).
@@ -51,7 +53,7 @@ After enabling the seller role from the account page, open the listing workspace
 
 The M2 tests run with the same disposable database and test commands as M1. See the [M2 review package](docs/reviews/M2-REVIEW.md) for setup, transition rules and evidence.
 
-## M3 v1.2 redesign — NOT YET IMPLEMENTED
+## M3 v1.3 founder-policy requirements — NOT YET IMPLEMENTED
 
 **Do not merge or deploy the M3 draft PR as-is.** The founder has replaced public buyer discovery with **verified, qualified-buyer-only** access and detailed seller-authorized disclosure. The current M3 routes are still accessible without buyer qualification; their former 40/40 tests verify only the superseded v1.1 design. Revised requirements and pending decisions: [SPEC v1.2](docs/SPEC.md), [plan](docs/PLAN.md), [private buyer design register](docs/reviews/M3-PRIVATE-BUYER-DECISIONS.md), and new acceptance IDs in [ACCEPTANCE](docs/ACCEPTANCE.md). Qualification and secure approved-buyer profiles are **not built**, and SEC-025 remains BLOCKED. Keep the preview loopback/private with fictional test data only.
 
