@@ -36,3 +36,9 @@ The founder has now **confirmed all 18 product-policy choices** in [the buyer-ve
 | M7 and real release | Monitored owned support inbox, confidential appeals/investigation and suspension lifecycle, audit retention/monitoring, distributed catalog anti-enumeration controls, legal privacy compliance and operational incident response. Optional AI-assisted reviews must pass separate design/privacy approval; not automatic or currently available. |
 
 SPEC is now version 1.3; 132 permanent acceptance IDs (17 new NOT WRITTEN). See [policy](BUYER-VERIFICATION-POLICY.md) and [updated plan](PLAN.md).
+
+## SPEC 1.3 M3 controls now implemented — scope update
+
+The earlier 17-NOT-WRITTEN row is historical. Dedicated verification-admin authority/MFA, immutable versioned platform agreement acceptance, server six-calendar-month expiry/renewal with new capacity reassessment, affiliation updates/re-review, seller competitor controls and query-wide exclusions, and automatic budget-neutral catalog authorization now have fictional-only engineering evidence. See [current review](reviews/M3-QUALIFIED-POLICY-REVIEW.md).
+
+Real financial/identity evidence intake stays disabled. M5 storage/quarantine/scanning/reviewer delivery and retention, M6 privacy-safe seller analytics/inquiry identity, and M7 monitored support/appeals/investigation/distributed abuse controls remain unimplemented dependencies. No real legal terms, retention schedule or human gate sign-off exist. Do not activate real admissions, merge, deploy or begin M4.

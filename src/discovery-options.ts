@@ -5,6 +5,7 @@ export const askingBands = { FROM_5L: "₹5L–<₹10L", FROM_10L: "₹10L–<�
 export const revenueBands = { BELOW_5L: "Below ₹5L", FROM_5L: "₹5L–<₹10L", FROM_10L: "₹10L–<₹25L",
   FROM_25L: "₹25L–<₹50L", FROM_50L: "₹50L–<₹1Cr", FROM_1CR: "₹1Cr and above" } as const;
 const schema = z.strictObject({
+  id: z.uuid().optional(),
   category: z.enum(categories).optional(), region: z.enum(regions).optional(),
   askingPriceBand: z.enum(["FROM_5L", "FROM_10L", "FROM_25L"]).optional(),
   revenueBand: z.enum(["BELOW_5L", "FROM_5L", "FROM_10L", "FROM_25L", "FROM_50L", "FROM_1CR"]).optional(),

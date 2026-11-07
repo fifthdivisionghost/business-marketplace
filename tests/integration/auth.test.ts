@@ -1003,6 +1003,16 @@ test("restricted role cannot shadow review eligibility or forge revenue bands", 
     'ANNUAL', 'FROM_10L', 'FROM_50L', 'ANNUAL')`).rejects.toThrow();
 });
 
+async function grantVerifier(account: Account) {
+  await db.verificationAdministrator.upsert({where:{userId:account.id},create:{userId:account.id,active:true},update:{active:true}});
+}
+async function provisionAgreement(policyId: string) {
+  const version=policyId+'-v13';
+  const content='FICTIONAL TEST PLATFORM CONFIDENTIALITY ONLY. No real legal terms or external admission.';
+  const agreement=await db.platformAgreement.upsert({where:{version},create:{version,content,hash:createHash('sha256').update(content).digest('hex'),fictionalOnly:true},update:{}});
+  await db.catalogPolicy.update({where:{id:policyId},data:{agreementId:agreement.id}});
+  return agreement;
+}
 describe("M3 v1.2 private boundary red", () => {
   test("SEC-059 unauthorized-all-surfaces", async () => {
     const buyer = await login();
@@ -1036,9 +1046,9 @@ describe("M3 v1.2 lifecycle contract", () => {
     const apply=await call('/api/buyer-qualification',{action:'apply',intent:'Fictional acquisition intent',approved:true},buyer.cookie);
     expect(apply.status).toBe(400);
     expect((await call('/api/buyer-qualification',{action:'apply',intent:'Fictional acquisition intent'},buyer.cookie)).status).toBe(200);
-    expect((await call('/api/buyer-qualification',{action:'decide',userId:buyer.id,status:'APPROVED',version:1,reason:'FICTIONAL_TEST',policyId:'missing',expiresAt:new Date(Date.now()+60000).toISOString()},buyer.cookie)).status).toBe(403);
-    const admin=await reviewAdmin();
-    expect((await call('/api/buyer-qualification',{action:'decide',userId:buyer.id,status:'APPROVED',version:1,reason:'FICTIONAL_TEST',policyId:'missing',expiresAt:new Date(Date.now()+60000).toISOString()},admin.cookie)).status).toBe(409);
+    expect((await call('/api/buyer-qualification',{action:'decide',userId:buyer.id,status:'APPROVED',version:1,reason:'FICTIONAL_TEST',policyId:'missing'},buyer.cookie)).status).toBe(403);
+    const admin=await reviewAdmin();await grantVerifier(admin);
+    expect((await call('/api/buyer-qualification',{action:'decide',userId:buyer.id,status:'APPROVED',version:1,reason:'FICTIONAL_TEST',policyId:'missing'},admin.cookie)).status).toBe(409);
   });
   test("SEC-062 seller disclosure must be explicit and current", async () => {
     const seller=await listingSeller();const id=await createListing(seller);
@@ -1055,15 +1065,18 @@ describe("M3 v1.2 qualified profiles",()=>{
   const call=(route:string,body:object,cookie?:string,extra:Record<string,string>={})=>fetch(origin+route,{method:'POST',headers:{...validHeaders,...(cookie?{cookie}:{}),...extra},body:JSON.stringify(body)});
   const catalog=(cookie?:string,q='')=>fetch(origin+'/api/discovery'+(q?'?'+q:''),{headers:cookie?{cookie}:{}});
   async function qualification(account:Account){
-    expect((await call(path,{action:'apply',intent:'Fictional acquisition intent'},account.cookie)).status).toBe(200);
-    expect((await call(path,{action:'accept-terms',policyId,terms},account.cookie)).status).toBe(200);
+    expect((await call(path,{action:'apply',intent:'Fictional acquisition intent',affiliationsDeclared:true},account.cookie)).status).toBe(200);
+    const agreement=await provisionAgreement(policyId);
+    expect((await call(path,{action:'accept-terms',policyId,agreementId:agreement.id,hash:agreement.hash,accept:true},account.cookie)).status).toBe(200);
+    const pending=(await db.buyerApplication.findUniqueOrThrow({where:{userId:account.id}})).version;
+    expect((await call(path,{action:'screen',userId:account.id,version:pending,reason:'FICTIONAL_TEST',identityReviewed:true,intentReviewed:true,affiliationsReviewed:true},admin.cookie)).status).toBe(200);
     const version=(await db.buyerApplication.findUniqueOrThrow({where:{userId:account.id}})).version;
-    expect((await call(path,{action:'decide',userId:account.id,version,status:'APPROVED',reason:'FICTIONAL_TEST',policyId,expiresAt:new Date(Date.now()+3600000).toISOString(),identityReviewed:true,intentReviewed:true,capacityReviewed:true},admin.cookie)).status).toBe(200);
+    expect((await call(path,{action:'decide',userId:account.id,version,status:'APPROVED',reason:'FICTIONAL_TEST',policyId,capacityReviewed:true,entryCapacityReviewed:true,capacityReference:'FICTIONAL_'+randomUUID()},admin.cookie)).status).toBe(200);
   }
   beforeAll(async()=>{
     await db.businessListing.updateMany({where:{status:'PUBLISHED'},data:{status:'ARCHIVED'}});
     await db.catalogPolicy.upsert({where:{id:policyId},create:{id:policyId,active:true,fictionalOnly:true,terms},update:{active:true,fictionalOnly:true,terms}});
-    admin=await reviewAdmin();seller=await listingSeller();buyer=await login();
+    admin=await reviewAdmin();await grantVerifier(admin);seller=await listingSeller();buyer=await login();
     listingId=await createListing(seller);await db.businessListing.update({where:{id:listingId},data:{fictional:true}});
     await submitAndApprove(seller,admin,listingId);
     expect((await listingPost('publish',listingVersion(listingId,3),admin.cookie)).status).toBe(200);
@@ -1102,16 +1115,17 @@ describe("M3 v1.2 qualified profiles",()=>{
         const r=await fetch(origin+'/discovery',{headers:{...(cookie?{cookie}:{}),...h} as Record<string,string>});const t=await r.text();if(!('next-router-prefetch' in h))expect(t).toContain('Buyer qualification required');expect(t).not.toContain(profileId);expect(t).not.toContain(listingId);expect(t).not.toMatch(/Juniper|Kesarwadi|1234567|812345/);expect(r.headers.get('cache-control')).toContain('no-store');
       }
     }
-    await db.buyerApplication.create({data:{userId:unqualified.id,intent:'Fictional forged-state probe',state:'APPROVED',policyId,acceptedTerms:terms,expiresAt:new Date(Date.now()+60000)}});
+    await db.buyerApplication.create({data:{userId:unqualified.id,intent:'Fictional forged-state probe',state:'APPROVED',approvedAt:new Date(),identityIntentReviewed:true,affiliationsDeclared:true,policyId,acceptedTerms:terms,expiresAt:new Date(Date.now()+60000)}});
     expect((await catalog(unqualified.cookie)).status).toBe(403); // A forged flag without a matching independent decision is insufficient.
     expect((await catalog(buyer.cookie,'askingPrice=1234567')).status).toBe(400);
   });
   test('SEC-061 unchanged cookie revocation expiry suspension roles sessions and race ordering',async()=>{
+    const originalExpiry=(await db.buyerApplication.findUniqueOrThrow({where:{userId:buyer.id}})).expiresAt!;
     for(const state of ['PENDING','REJECTED','REVOKED','EXPIRED']){
       await db.buyerApplication.update({where:{userId:buyer.id},data:{state}});expect((await catalog(buyer.cookie)).status).toBe(403);
     }
     await db.buyerApplication.update({where:{userId:buyer.id},data:{state:'APPROVED',expiresAt:new Date(0)}});expect((await catalog(buyer.cookie)).status).toBe(403);
-    await db.buyerApplication.update({where:{userId:buyer.id},data:{expiresAt:new Date(Date.now()+3600000)}});
+    await db.buyerApplication.update({where:{userId:buyer.id},data:{expiresAt:originalExpiry}});
     await db.user.update({where:{id:buyer.id},data:{suspendedAt:new Date()}});expect((await catalog(buyer.cookie)).status).toBe(403);
     await db.user.update({where:{id:buyer.id},data:{suspendedAt:null}});
     await db.userRole.delete({where:{userId_role:{userId:buyer.id,role:'BUYER'}}});expect((await catalog(buyer.cookie)).status).toBe(403);
@@ -1128,7 +1142,7 @@ describe("M3 v1.2 qualified profiles",()=>{
   });
   test('SEC-064 all new mutations require origin CSRF and MFA; no real policy activation',async()=>{
     const other=await login();expect((await call(path,{action:'apply',intent:'Fictional'},other.cookie)).status).toBe(200);
-    const approval={action:'decide',userId:other.id,version:1,status:'APPROVED',reason:'FICTIONAL_TEST',policyId,expiresAt:new Date(Date.now()+60000).toISOString(),identityReviewed:true,intentReviewed:true,capacityReviewed:true};
+    const approval={action:'decide',userId:other.id,version:1,status:'APPROVED',reason:'FICTIONAL_TEST',policyId,identityReviewed:true,intentReviewed:true,capacityReviewed:true};
     expect((await call(path,approval,admin.cookie)).status).toBe(409); // No accepted terms.
     for(const [route,body,cookie] of [[path,{action:'apply',intent:'Fictional'},other.cookie],[path,{action:'accept-terms',policyId,terms},other.cookie],[path,approval,admin.cookie],['/api/disclosure',{action:'propose',listingId,revision:1,profile},seller.cookie],['/api/disclosure',{action:'consent',profileId,digest,accept:true},seller.cookie],['/api/disclosure',{action:'withdraw',profileId},seller.cookie],['/api/disclosure',{action:'review',profileId,approved:false,reason:'Review',restrictedDataExcluded:true,sellerReported:true},admin.cookie]] as const){
       for(const extra of [{origin:'https://evil.example'},{'sec-fetch-site':'cross-site'},{'x-marketplace-csrf':''}])expect((await call(route,body,cookie,extra as unknown as Record<string,string>)).status).toBe(403);
@@ -1204,4 +1218,172 @@ describe("M3 v1.2 qualified profiles",()=>{
     finally{await db.$executeRawUnsafe('GRANT SELECT ON "QualifiedProfile" TO marketplace_app');}
   },30000);
 
+});
+
+describe('M3 v1.3 security-first',()=>{
+  const policyId='v13-red-fictional';const terms='FICTIONAL TEST TERMS. Not a legal agreement.';
+  const call=(body:object,cookie:string)=>fetch(origin+'/api/buyer-qualification',{method:'POST',headers:{...validHeaders,cookie},body:JSON.stringify(body)});
+  beforeAll(async()=>{await db.catalogPolicy.upsert({where:{id:policyId},create:{id:policyId,fictionalOnly:true,active:true,terms},update:{active:true}});});
+  test('SEC-067 matching application string is not immutable agreement acceptance',async()=>{
+    const buyer=await login();await call({action:'apply',intent:'Fictional acquisition'},buyer.cookie);
+    expect((await call({action:'accept-terms',policyId,terms},buyer.cookie)).status).toBe(400);
+  });
+  test('SEC-070 ordinary MFA administrator cannot approve verification',async()=>{
+    const buyer=await login();await call({action:'apply',intent:'Fictional acquisition'},buyer.cookie);await call({action:'accept-terms',policyId,terms},buyer.cookie);
+    const admin=await reviewAdmin();
+    const version=(await db.buyerApplication.findUniqueOrThrow({where:{userId:buyer.id}})).version;
+    const r=await call({action:'decide',userId:buyer.id,version,status:'APPROVED',reason:'FICTIONAL_TEST',policyId,expiresAt:new Date(Date.now()+60000).toISOString(),identityReviewed:true,intentReviewed:true,capacityReviewed:true},admin.cookie);
+    expect(r.status).toBe(403);
+  });
+  test('SEC-068 affiliation mutation must authenticate before processing',async()=>{
+    expect((await fetch(origin+'/api/buyer-affiliations',{method:'POST',headers:validHeaders,body:JSON.stringify({affiliations:[]})})).status).toBe(401);
+  });
+});
+
+describe('M3 v1.3 policy integration',()=>{
+  const policyId='fictional-policy-v13';
+  let admin:Account;let buyer:Account;let other:Account;let seller:Account;let sellerB:Account;
+  let agreement:{id:string;hash:string};let businessId:string;
+  const profiles:{id:string;listingId:string;price:number}[]=[];
+  const call=(path:string,body:object,cookie?:string,extra:Record<string,string>={})=>fetch(origin+path,{method:'POST',headers:{...validHeaders,...(cookie?{cookie}:{}),...extra},body:JSON.stringify(body)});
+  const postQ=(body:object,cookie=admin.cookie)=>call('/api/buyer-qualification',body,cookie);
+  const catalog=(account=buyer,q='')=>fetch(origin+'/api/discovery'+(q?'?'+q:''),{headers:{cookie:account.cookie}});
+  const version=async(account=buyer)=>(await db.buyerApplication.findUniqueOrThrow({where:{userId:account.id}})).version;
+  async function screen(account=buyer,organization=false){return postQ({action:'screen',userId:account.id,version:await version(account),reason:'FICTIONAL_TEST',identityReviewed:true,intentReviewed:true,affiliationsReviewed:true,organizationReviewed:organization});}
+  async function approve(account=buyer,reference='FICTIONAL_'+randomUUID()){
+    return postQ({action:'decide',userId:account.id,version:await version(account),status:'APPROVED',reason:'FICTIONAL_TEST',policyId,capacityReviewed:true,entryCapacityReviewed:true,capacityReference:reference});
+  }
+  async function accept(account=buyer){const r=await postQ({action:'accept-terms',policyId,agreementId:agreement.id,hash:agreement.hash,accept:true},account.cookie);expect(r.status).toBe(200);return (await r.json()).acceptanceId as string;}
+  beforeAll(async()=>{
+    await db.businessListing.updateMany({where:{status:'PUBLISHED'},data:{status:'ARCHIVED'}});
+    await db.catalogPolicy.upsert({where:{id:policyId},create:{id:policyId,terms:'Legacy inert string',fictionalOnly:true,active:true},update:{active:true}});
+    agreement=await provisionAgreement(policyId);
+    admin=await reviewAdmin();await grantVerifier(admin);buyer=await login();other=await login();seller=await listingSeller();sellerB=await listingSeller();
+    businessId=(await db.businessIdentity.create({data:{name:'Fictional competing company '+randomUUID(),fictional:true}})).id;
+    for(const account of [buyer,other]){
+      expect((await postQ({action:'apply',intent:'Fictional acquisition',declaredBudget:500000,affiliationsDeclared:true},account.cookie)).status).toBe(200);
+      expect((await screen(account)).status).toBe(200);expect((await approve(account)).status).toBe(200);
+    }
+    for(const [i,price] of [500000,1000000,5000000,5000000].entries()){
+      const owner=i===3?sellerB:seller;
+      const created=await listingPost('create',{...listingDraft,askingPrice:price},owner.cookie);expect(created.status).toBe(201);const id=(await created.json()).id;
+      await db.businessListing.update({where:{id},data:{fictional:true}});await submitAndApprove(owner,admin,id);expect((await listingPost('publish',listingVersion(id,3),admin.cookie)).status).toBe(200);
+      const profile={businessName:'Fictional policy listing '+i,city:'Fictional City',category:'SERVICES',region:'WEST',askingPrice:price,revenue:500000,revenuePeriod:'ANNUAL',periodLabel:'Fictional FY',profitLoss:null,operations:'Fictional services',assets:'Not supplied',liabilities:'Not supplied',materialRisks:'Seller reports owner dependence',ownerInvolvement:'Full time',saleStructure:'Asset sale proposed',saleReason:'Seller reports retirement'};
+      const p=await call('/api/disclosure',{action:'propose',listingId:id,revision:1,profile},owner.cookie);expect(p.status).toBe(201);const body=await p.json();
+      expect((await call('/api/disclosure',{action:'consent',profileId:body.id,digest:body.digest,accept:true},owner.cookie)).status).toBe(200);
+      expect((await call('/api/disclosure',{action:'review',profileId:body.id,approved:true,reason:'Fictional policy review',restrictedDataExcluded:true,sellerReported:true},admin.cookie)).status).toBe(200);
+      profiles.push({id:body.id,listingId:id,price});
+    }
+  },30000);
+  test('SEC-067 immutable agreement missing revoked superseded and explicit acceptance',async()=>{
+    expect((await catalog()).status).toBe(403); // Specialist approval without acceptance is insufficient.
+    const app=await db.buyerApplication.findUniqueOrThrow({where:{userId:buyer.id}});
+    await db.buyerApplication.update({where:{userId:buyer.id},data:{acceptedTerms:'Legacy inert string'}});expect((await catalog()).status).toBe(403);
+    await db.buyerApplication.update({where:{userId:buyer.id},data:{acceptedTerms:app.acceptedTerms}});
+    expect((await postQ({action:'accept-terms',policyId,agreementId:agreement.id,hash:'a'.repeat(64),accept:true},buyer.cookie)).status).toBe(409);
+    const acceptanceId=await accept();expect((await catalog()).status).toBe(200);
+    const record=await db.platformAcceptance.findUniqueOrThrow({where:{id:acceptanceId}});expect(record.userId).toBe(buyer.id);expect(record.hash).toBe(agreement.hash);expect(record.method).toBe('EXPLICIT_POST');expect(record.sessionId).not.toBe('');
+    await expect(appDb.$executeRaw`UPDATE "PlatformAgreement" SET content='changed' WHERE id=${agreement.id}`).rejects.toThrow();
+    await expect(db.$executeRaw`UPDATE "PlatformAgreement" SET content='changed' WHERE id=${agreement.id}`).rejects.toThrow();
+    await expect(appDb.$executeRaw`UPDATE "PlatformAcceptance" SET hash='changed' WHERE id=${acceptanceId}`).rejects.toThrow();
+    expect((await postQ({action:'withdraw-terms',acceptanceId},other.cookie)).status).toBe(404);
+    expect((await postQ({action:'withdraw-terms',acceptanceId},buyer.cookie)).status).toBe(200);expect((await catalog()).status).toBe(403);
+    await accept();
+    const content='FICTIONAL TEST revised platform version only.';
+    agreement=await db.platformAgreement.create({data:{version:'v13-revised-'+randomUUID(),content,hash:createHash('sha256').update(content).digest('hex'),fictionalOnly:true}});
+    await db.catalogPolicy.update({where:{id:policyId},data:{agreementId:agreement.id}});expect((await catalog()).status).toBe(403);
+    for(const headers of [{},{rsc:'1'},{rsc:'1','next-router-prefetch':'1'}]){
+      const r=await fetch(origin+'/discovery',{headers:{cookie:buyer.cookie,...headers} as Record<string,string>});const text=await r.text();for(const p of profiles)expect(text).not.toContain(p.id);expect(text).not.toContain('Fictional policy listing');expect(r.headers.get('cache-control')).toContain('no-store');
+    }
+    await accept();expect((await catalog()).status).toBe(200);await accept(other);
+  });
+  test('SEC-070 dedicated specialist privilege MFA non-self and organization screening',async()=>{
+    const plain=await reviewAdmin();const firstFactor=await login();await grantAdmin(firstFactor);await grantVerifier(firstFactor);
+    for(const account of [plain,firstFactor]){
+      expect((await postQ({action:'screen',userId:other.id,version:await version(other),reason:'FICTIONAL_TEST'},account.cookie)).status).toBe(403);
+      expect((await fetch(origin+'/api/buyer-qualification?queue=1',{headers:{cookie:account.cookie}})).status).toBe(403);
+    }
+    await expect(appDb.$executeRaw`INSERT INTO "VerificationAdministrator" ("userId",active) VALUES (${plain.id},true)`).rejects.toThrow();
+    const cliEnv: NodeJS.ProcessEnv={...process.env,NODE_ENV:'development',APP_LOCAL_ADMIN:'true',BETTER_AUTH_URL:origin};
+    expect(()=>execFileSync(process.execPath,['scripts/authorize-verifier.ts',plain.email,'grant'],{env:{...cliEnv,OPERATOR_DATABASE_URL:appUrl},stdio:'pipe'})).toThrow();
+    expect(()=>execFileSync(process.execPath,['scripts/authorize-verifier.ts',plain.email,'grant'],{env:{...cliEnv,NODE_ENV:'production'},stdio:'pipe'})).toThrow();
+    execFileSync(process.execPath,['scripts/authorize-verifier.ts',plain.email,'grant'],{env:cliEnv,stdio:'pipe'});
+    expect((await db.verificationAdministrator.findUniqueOrThrow({where:{userId:plain.id}})).active).toBe(true);
+    expect(await db.auditEvent.count({where:{kind:'VERIFICATION_AUTHORITY_GRANTED',subjectId:plain.id}})).toBe(1);
+    execFileSync(process.execPath,['scripts/authorize-verifier.ts',plain.email,'revoke'],{env:cliEnv,stdio:'pipe'});
+
+    await db.verificationAdministrator.update({where:{userId:admin.id},data:{active:false}});expect((await screen()).status).toBe(403);await grantVerifier(admin);
+    expect((await postQ({action:'screen',userId:admin.id,version:1,reason:'FICTIONAL_TEST'})).status).toBe(403);
+    const org=await login();
+    expect((await postQ({action:'apply',intent:'Fictional organization acquisition',applicantKind:'ORGANIZATION',declaredBudget:500000,affiliationsDeclared:true,affiliations:[{businessId,relationship:'REPRESENT'}]},org.cookie)).status).toBe(200);
+    expect((await approve(org)).status).toBe(409);expect((await screen(org)).status).toBe(409);
+    expect((await screen(org,true)).status).toBe(200);expect((await approve(org)).status).toBe(200);
+    expect((await catalog(org)).status).toBe(403);await accept(org);expect((await catalog(org)).status).toBe(200);
+    const decision=await db.buyerDecision.findFirstOrThrow({where:{userId:org.id,state:'APPROVED'}});expect(decision.organizationReviewed).toBe(true);expect(decision.declaredBudget).toBe(500000);expect(decision.capacityReference).toMatch(/^FICTIONAL_/);
+  });
+  test('SEC-071 six calendar months expiry and renewal require fresh capacity',async()=>{
+    const {sixCalendarMonths}=await import('../../src/server/buyer-qualification.ts');
+    for(const [from,to] of [['2023-08-31T12:34:56.000Z','2024-02-29T12:34:56.000Z'],['2024-08-31T12:34:56.000Z','2025-02-28T12:34:56.000Z'],['2024-02-29T00:00:00.000Z','2024-08-29T00:00:00.000Z']])expect(sixCalendarMonths(new Date(from)).toISOString()).toBe(to);
+    const old=await db.buyerApplication.findUniqueOrThrow({where:{userId:buyer.id}});const last=await db.buyerDecision.findFirstOrThrow({where:{userId:buyer.id,state:'APPROVED'},orderBy:{version:'desc'}});
+    expect(old.expiresAt!.getTime()).toBe(sixCalendarMonths(old.approvedAt!).getTime());
+    await db.buyerApplication.update({where:{userId:buyer.id},data:{expiresAt:new Date(0)}});expect((await catalog()).status).toBe(403);
+    expect((await postQ({action:'renew',intent:'Fictional renewed acquisition',declaredBudget:500000,affiliationsDeclared:true},buyer.cookie)).status).toBe(200);
+    expect((await approve()).status).toBe(409);expect((await screen()).status).toBe(200);
+    expect((await approve(buyer,last.capacityReference!)).status).toBe(409);
+    expect((await postQ({action:'decide',userId:buyer.id,version:await version(),status:'APPROVED',reason:'FICTIONAL_TEST',policyId,capacityReviewed:true,entryCapacityReviewed:true,capacityReference:'FICTIONAL_'+randomUUID(),expiresAt:'2099-01-01T00:00:00.000Z'})).status).toBe(400);
+    expect((await approve()).status).toBe(200);expect((await catalog()).status).toBe(200); // Existing current agreement remains accepted; no second activation action.
+    const renewed=await db.buyerApplication.findUniqueOrThrow({where:{userId:buyer.id}});expect(renewed.expiresAt!.getTime()).toBe(sixCalendarMonths(renewed.approvedAt!).getTime());
+  });
+  test('SEC-068 SEC-073 entire Starter range then changed affiliations and seller exclusions',async()=>{
+    const body=await(await catalog()).json();expect(body.items.map((p:{profile:{askingPrice:number}})=>p.profile.askingPrice)).toEqual(expect.arrayContaining([500000,1000000,5000000]));
+    const affiliations=[{businessId,relationship:'INVEST'}];
+    const updated=await call('/api/buyer-affiliations',{version:await version(),affiliations,declaredComplete:true},buyer.cookie);expect(updated.status).toBe(200);expect((await catalog()).status).toBe(403);
+    expect((await screen()).status).toBe(200);expect((await approve()).status).toBe(200);
+    const block={listingId:profiles[2].listingId,businessId,excluded:true,version:0};
+    expect((await call('/api/competitor-exclusions',block,sellerB.cookie)).status).toBe(404);
+    expect((await call('/api/competitor-exclusions',block,buyer.cookie)).status).toBe(403);
+    expect((await call('/api/competitor-exclusions',block,seller.cookie)).status).toBe(200);
+    expect((await call('/api/competitor-exclusions',block,seller.cookie)).status).toBe(409);
+    for(const q of ['', 'askingPriceBand=FROM_25L','id='+profiles[2].id,'category=SERVICES&region=WEST','revenueBand=FROM_5L']){
+      const r=await catalog(buyer,q);expect(r.status).toBe(200);const text=await r.text();expect(text).not.toContain(profiles[2].id);expect(text).not.toContain(profiles[2].listingId);expect(text).not.toContain('Fictional policy listing 2');
+    }
+    for(const relationship of ['OWN','CONTROL','REPRESENT']){
+      expect((await call('/api/buyer-affiliations',{version:await version(),affiliations:[{businessId,relationship}],declaredComplete:true},buyer.cookie)).status).toBe(200);
+      expect((await catalog()).status).toBe(403);expect((await screen()).status).toBe(200);expect((await approve()).status).toBe(200);
+      expect((await(await catalog(buyer,'id='+profiles[2].id)).json()).items).toHaveLength(0);
+    }
+    const allowed=await(await catalog(other,'id='+profiles[2].id)).json();expect(allowed.items).toHaveLength(1);
+    for(const sort of ['id-asc','id-desc']){
+      let cursor:string|null=null;const seen:string[]=[];for(let i=0;i<5;i++){const b=await(await catalog(buyer,'limit=1&sort='+sort+(cursor?'&cursor='+cursor:''))).json();seen.push(...b.items.map((p:{id:string})=>p.id));cursor=b.nextCursor;if(!cursor)break;}
+      expect(seen).not.toContain(profiles[2].id);expect(new Set(seen).size).toBe(3);expect(cursor).toBeNull();
+    }
+    expect((await call('/api/competitor-exclusions',{...block,excluded:false,version:1},seller.cookie)).status).toBe(200);
+    expect((await(await catalog(buyer,'id='+profiles[2].id)).json()).items).toHaveLength(1);
+  });
+  test('SEC-067 SEC-068 concurrent acceptance withdrawal exclusion and approval rechecks',async()=>{
+    const acceptanceId=await accept();
+    const race=await Promise.all([catalog(),postQ({action:'withdraw-terms',acceptanceId},buyer.cookie)]);expect(race[1].status).toBe(200);expect((await catalog()).status).toBe(403);await accept();
+    await Promise.all([catalog(),call('/api/competitor-exclusions',{listingId:profiles[2].listingId,businessId,excluded:true,version:2},seller.cookie)]);
+    expect((await(await catalog(buyer,'id='+profiles[2].id)).json()).items).toHaveLength(0);
+    const original=await db.buyerApplication.findUniqueOrThrow({where:{userId:buyer.id}});
+    await db.user.update({where:{id:buyer.id},data:{suspendedAt:new Date()}});expect((await catalog()).status).toBe(403);await db.user.update({where:{id:buyer.id},data:{suspendedAt:null}});
+    await db.buyerApplication.update({where:{userId:buyer.id},data:{expiresAt:new Date('2099-01-01T00:00:00Z')}});expect((await catalog()).status).toBe(403);await db.buyerApplication.update({where:{userId:buyer.id},data:{expiresAt:original.expiresAt}});
+    const v=await version();const mutation={version:v,affiliations:[],declaredComplete:true};const changes=await Promise.all([call('/api/buyer-affiliations',mutation,buyer.cookie),call('/api/buyer-affiliations',mutation,buyer.cookie)]);expect(changes.map(r=>r.status).sort()).toEqual([200,409]);expect((await catalog()).status).toBe(403);
+    expect((await screen()).status).toBe(200);expect((await approve()).status).toBe(200);expect((await catalog()).status).toBe(200);
+  });
+  test('new mutations guard CSRF and authority; real admission stays disabled',async()=>{
+    for(const [path,body,cookie] of [
+      ['/api/buyer-qualification',{action:'accept-terms',policyId,agreementId:agreement.id,hash:agreement.hash,accept:true},buyer.cookie],
+      ['/api/buyer-qualification',{action:'withdraw-terms',acceptanceId:randomUUID()},buyer.cookie],
+      ['/api/buyer-qualification',{action:'renew',intent:'Fictional',affiliationsDeclared:true},buyer.cookie],
+      ['/api/buyer-qualification',{action:'screen',userId:buyer.id,version:await version(),reason:'FICTIONAL_TEST'},admin.cookie],
+      ['/api/buyer-affiliations',{version:await version(),affiliations:[],declaredComplete:true},buyer.cookie],
+      ['/api/competitor-exclusions',{listingId:profiles[0].listingId,businessId,excluded:true,version:0},seller.cookie],
+    ] as const){for(const extra of [{origin:'https://evil.example'},{'sec-fetch-site':'cross-site'},{'x-marketplace-csrf':''}])expect((await call(path,body,cookie,extra as unknown as Record<string,string>)).status).toBe(403);}
+    await db.catalogPolicy.update({where:{id:policyId},data:{fictionalOnly:false}});expect((await catalog()).status).toBe(403);await db.catalogPolicy.update({where:{id:policyId},data:{fictionalOnly:true}});
+    const accepted=await db.platformAcceptance.count({where:{userId:buyer.id}});expect(accepted).toBeGreaterThan(0);
+    expect(await db.auditEvent.count({where:{kind:'BUYER_SCREENED',subjectId:buyer.id}})).toBeGreaterThan(0);
+    expect(await db.auditEvent.count({where:{kind:'COMPETITOR_EXCLUDED',subjectId:{startsWith:profiles[2].listingId+':'+businessId+':'}}})).toBeGreaterThan(0);
+    expect((await fetch(origin+'/api/listings/public?id='+profiles[0].listingId)).status).toBe(403);
+  });
 });

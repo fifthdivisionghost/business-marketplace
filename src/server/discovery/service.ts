@@ -16,6 +16,11 @@ export async function catalogResponse(headers:Headers,params:URLSearchParams){
       if(!session){const actor=await currentSession(tx,makeAuth(tx),headers);await audit(tx,"CATALOG_DENIED",actor?.user.id??"ANONYMOUS","CATALOG");return failure(403);}
       const query=parseDiscovery(params);if(!query)return failure(400);
       const conditions=[Prisma.sql`TRUE`];
+      if(query.id) conditions.push(Prisma.sql`p.id=${query.id}`);
+      if(session.affiliationIds.length) conditions.push(Prisma.sql`NOT EXISTS (
+        SELECT 1 FROM "CompetitorExclusion" x WHERE x."listingId"=b.id AND x.excluded
+        AND x."businessId" IN (${Prisma.join(session.affiliationIds)})
+      )`);
       if(query.category)conditions.push(Prisma.sql`p.data->>'category'=${query.category}`);
       if(query.region)conditions.push(Prisma.sql`p.data->>'region'=${query.region}`);
       if(query.askingPriceBand){const [lo,hi]=ranges[query.askingPriceBand];conditions.push(Prisma.sql`(p.data->>'askingPrice')::int BETWEEN ${lo} AND ${query.askingPriceBand==="FROM_25L"?5000000:hi}`);}

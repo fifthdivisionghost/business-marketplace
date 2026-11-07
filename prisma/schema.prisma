@@ -27,6 +27,8 @@ model User {
   twoFactor        TwoFactor?
   businessListings BusinessListing[]
   listingReviews   ListingReview[]
+  platformAcceptances PlatformAcceptance[]
+  verificationAdministrator VerificationAdministrator?
   buyerApplication BuyerApplication?
   buyerDecisions BuyerDecision[] @relation("BuyerDecisions")
   buyerReviewDecisions BuyerDecision[] @relation("BuyerReviewActor")
@@ -236,6 +238,7 @@ model BusinessListing {
   reviews         ListingReview[]
   publicTeaser    ListingPublicTeaser?
   qualifiedProfiles QualifiedProfile[]
+  competitorExclusions CompetitorExclusion[]
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -352,6 +355,8 @@ model CatalogPolicy {
   fictionalOnly Boolean @default(true)
   active Boolean @default(false)
   terms String
+  agreementId String?
+  agreement PlatformAgreement? @relation(fields:[agreementId],references:[id],onDelete:Restrict)
   applications BuyerApplication[]
   decisions BuyerDecision[]
 }
@@ -359,6 +364,13 @@ model BuyerApplication {
   userId String @id
   user User @relation(fields: [userId], references: [id], onDelete: Restrict)
   intent String
+  applicantKind String @default("INDIVIDUAL")
+  declaredBudget Int @default(0)
+  affiliations Json @default("[]")
+  affiliationsDeclared Boolean @default(false)
+  identityIntentReviewed Boolean @default(false)
+  organizationReviewed Boolean @default(false)
+  approvedAt DateTime?
   state String @default("PENDING")
   version Int @default(1)
   policyId String?
@@ -377,6 +389,14 @@ model BuyerDecision {
   state String
   reason String
   method String
+  capacityReference String?
+  applicantKind String @default("INDIVIDUAL")
+  declaredBudget Int @default(0)
+  affiliations Json @default("[]")
+  affiliationsDeclared Boolean @default(false)
+  identityIntentReviewed Boolean @default(false)
+  organizationReviewed Boolean @default(false)
+  capacityReviewed Boolean @default(false)
   scope String @default("STARTER_CATALOG")
   policyId String?
   policy CatalogPolicy? @relation(fields: [policyId], references: [id], onDelete: Restrict)
@@ -421,4 +441,55 @@ model ProfileWithdrawal {
   profile QualifiedProfile @relation(fields: [profileId], references: [id], onDelete: Restrict)
   actorId String
   createdAt DateTime @default(now())
+}
+
+model PlatformAgreement {
+  id String @id @default(uuid())
+  version String @unique
+  content String
+  hash String
+  fictionalOnly Boolean @default(true)
+  createdAt DateTime @default(now())
+  policies CatalogPolicy[]
+  acceptances PlatformAcceptance[]
+}
+model PlatformAcceptance {
+  id String @id @default(uuid())
+  userId String
+  user User @relation(fields:[userId],references:[id],onDelete:Restrict)
+  agreementId String
+  agreement PlatformAgreement @relation(fields:[agreementId],references:[id],onDelete:Restrict)
+  hash String
+  sessionId String
+  method String @default("EXPLICIT_POST")
+  createdAt DateTime @default(now())
+  revocation PlatformAcceptanceRevocation?
+  @@index([userId, agreementId])
+}
+model PlatformAcceptanceRevocation {
+  acceptanceId String @id
+  acceptance PlatformAcceptance @relation(fields:[acceptanceId],references:[id],onDelete:Restrict)
+  actorId String
+  createdAt DateTime @default(now())
+}
+model VerificationAdministrator {
+  userId String @id
+  user User @relation(fields:[userId],references:[id],onDelete:Restrict)
+  active Boolean @default(false)
+}
+model BusinessIdentity {
+  id String @id @default(uuid())
+  name String @unique
+  fictional Boolean @default(false)
+  exclusions CompetitorExclusion[]
+}
+model CompetitorExclusion {
+  listingId String
+  listing BusinessListing @relation(fields:[listingId],references:[id],onDelete:Restrict)
+  businessId String
+  business BusinessIdentity @relation(fields:[businessId],references:[id],onDelete:Restrict)
+  excluded Boolean @default(true)
+  version Int @default(1)
+  updatedAt DateTime @updatedAt
+  @@id([listingId,businessId])
 }

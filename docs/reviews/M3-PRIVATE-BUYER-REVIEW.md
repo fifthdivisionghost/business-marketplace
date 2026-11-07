@@ -67,3 +67,7 @@ The founder's preliminary holds in M3-PRIVATE-BUYER-DECISIONS remain in force. T
 SEC-066/OPS-020 remain PARTIAL: attributable local reads/decisions/denials exist, but approved retention/monitoring and M7 distributed anti-enumeration controls are absent. FUNC-023 is PARTIAL pending real eligibility criteria; FUNC-028 remains PARTIAL because later M4/M5 resources are intentionally unavailable. Manual review cannot guarantee financial accuracy, prevent collusion or recall retained information. Query capacity and the shared-lock design are not production-load validated.
 
 Human reviewer identity/date, scenario-specific disclosure decisions, accepted residual risks and explicit M3 gate approval: **PENDING**. PR #5 must stay draft. No merge, deployment, external admission or M4 work is authorized by these engineering results.
+
+## SPEC 1.3 implementation follow-up
+
+This report retains v1.2 history. [M3-QUALIFIED-POLICY-REVIEW.md](M3-QUALIFIED-POLICY-REVIEW.md) records the subsequent platform agreement, specialist authority, six-month renewal and competitor controls. The v1.2 terms-string matching and arbitrary expiry are superseded. Real admission, human confidentiality review and the STOP gate remain blocked.

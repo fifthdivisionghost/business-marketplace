@@ -34,7 +34,7 @@ export default async function Discovery({ searchParams }: {
   const result: {items:Item[];nextCursor:string|null}|null=response.ok?await response.json():null;
   return <main className="discovery">
     <a className="skip-link" href="#results">Skip to results</a>
-    <nav aria-label="Main navigation"><Link href="/" prefetch={false}>Account</Link><a href="/listings">Seller workspace</a></nav>
+    <nav aria-label="Main navigation"><Link href="/" prefetch={false}>Account</Link><a href="/listings">Seller workspace</a><a href="/buyer-account">Qualification and confidentiality</a></nav>
     <header><p className="eyebrow">Starter Marketplace · Private preview</p><h1>Find your next business</h1>
       <p>Explore operating businesses with indicative asking prices of ₹5 lakh–₹50 lakh.</p>
       <p>Profiles are seller-authorized and reviewed for disclosure. Financial information is seller-reported and unverified. Qualification does not guarantee confidentiality.</p></header>
