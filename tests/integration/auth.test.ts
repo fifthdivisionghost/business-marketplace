@@ -1,3 +1,4 @@
+import { publicTeaser as legacyProjectionForTest } from "../../src/server/listings/service.ts";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { execFileSync, spawn } from "node:child_process";
 import { get as rawGet } from "node:http";
@@ -497,6 +498,9 @@ const listingDraft = {
 };
 
 function listingGet(action: string, id?: string, cookie?: string) {
+  // Historical M2 projection regressions now test only the internal serializer.
+  // The retired HTTP endpoint is tested directly for uniform denial in v1.2.
+  if (action === "public" && id) return legacyProjectionForTest(id);
   return fetch(origin + listingPath + action + (id ? `?id=${id}` : ""), { headers: cookie ? { cookie } : undefined });
 }
 
@@ -999,215 +1003,205 @@ test("restricted role cannot shadow review eligibility or forge revenue bands", 
     'ANNUAL', 'FROM_10L', 'FROM_50L', 'ANNUAL')`).rejects.toThrow();
 });
 
-// M3 fixtures are fictional and pass through the real M2 review/publication HTTP path.
-describe("M3 discovery", () => {
-  let seller: Account;
-  let admin: Account;
-  let visible: string;
-  let suppressed: string;
-  const fixtures: string[] = [];
-  const query = (q = "", headers: Record<string, string> = {}) => fetch(`${origin}/api/discovery${q ? `?${q}` : ""}`, { headers });
-  const ids = async (q = "") => {
-    const response = await query(q);
-    expect(response.status).toBe(200);
-    return (await response.json()).items.map((x: { id: string }) => x.id) as string[];
-  };
-  beforeAll(async () => {
-    await db.businessListing.updateMany({ where: { status: "PUBLISHED" }, data: { status: "ARCHIVED" } });
-    seller = await listingSeller();
-    admin = await login();
-    await grantAdmin(admin);
-    await proveListingAdmin(admin);
-    for (let i = 0; i < 5; i++) {
-      const id = await createListing(seller);
-      fixtures.push(id);
-      await db.businessListing.update({ where: { id }, data: { fictional: true } });
-      expect((await listingPost("submit", { id, revision: 1, mutationVersion: 1 }, seller.cookie)).status).toBe(200);
-      expect((await listingPost("approve", {
-        id, revision: 1, mutationVersion: 2,
-        checklist: { identifiers: true, combination: true, financialBands: true },
-        suppressCategory: i === 1, suppressRegion: i === 1, suppressRevenue: i === 1,
-        residualRisk: "Fictional M3 fixture. Outside knowledge remains a risk.",
-      }, admin.cookie)).status).toBe(200);
-      expect((await listingPost("publish", { id, revision: 1, mutationVersion: 3 }, admin.cookie)).status).toBe(200);
-    }
-    [visible, suppressed] = fixtures;
-  }, 30_000);
-
-  test("SEC-023 no-leak-surfaces: unauthenticated JSON HTML RSC metadata and caches", async () => {
-    const response = await query();
-    expect(response.status).toBe(200);
-    expect(response.headers.get("cache-control")).toContain("no-store");
-    expect(response.headers.get("etag")).toBeNull();
-    const body = await response.json();
-    expect(Object.keys(body).sort()).toEqual(["items", "nextCursor"]);
-    const teaser = body.items.find((x: { id: string }) => x.id === visible);
-    expect(teaser).toEqual(await (await listingGet("public", visible)).json());
-    expect(Object.keys(teaser).sort()).toEqual(["askingPriceBand", "category", "fictional", "id", "region", "revenueBand", "revenuePeriod", "status", "summary"]);
-    for (const headers of [{}, { rsc: "1" }, { "cache-control": "max-age=3600", "if-none-match": "*" }]) {
-      const page = await fetch(`${origin}/discovery`, { headers: headers as Record<string,string> });
-      expect(page.status).toBe(200);
-      expect(page.headers.get("cache-control")).toContain("no-store");
-      if ("rsc" in headers) expect(page.headers.get("content-type")).toContain("text/x-component");
-      const text = await page.text();
-      expect(text).toContain(visible);
-      expect(text).not.toMatch(/fictional-private-customer|1234567|2345678|Fictional Lane|owner@example.test|Fictional owner/);
-      expect(text).not.toContain(seller.id);
-      if (!("rsc" in headers)) {
-        expect(text).toContain("Browse businesses | Starter Marketplace");
-        expect(text).toMatch(/noindex/);
+describe("M3 v1.2 private boundary red", () => {
+  test("SEC-059 unauthorized-all-surfaces", async () => {
+    const buyer = await login();
+    for (const cookie of [undefined, buyer.cookie]) {
+      for (const path of ["/api/discovery", `/api/listings/public?id=${randomUUID()}`]) {
+        const response = await fetch(origin + path, { headers: cookie ? { cookie } : {} });
+        expect([401,403]).toContain(response.status);
+        expect(response.headers.get("cache-control")).toContain("no-store");
+      }
+      for (const rsc of [false,true]) {
+        const response = await fetch(origin + "/discovery", { headers: { ...(cookie ? {cookie}:{}), ...(rsc ? {rsc:"1"}:{}) } });
+        const text = await response.text();
+        expect(text).not.toContain("Published opportunities");
+        expect(text).not.toContain("Public reference:");
+        expect(text).toContain("Buyer qualification required");
       }
     }
-    expect(JSON.stringify(body)).not.toContain(privateMarker);
-    expect(log.join("")).not.toContain(privateMarker);
   });
-
-  test("SEC-024 malformed inputs reject uniformly without echo or precision probes", async () => {
-    for (const q of ["askingPrice=1234567", "minPrice=1", "region=FictionalLane", "category=SERVICES&category=FOOD",
-      "limit=0", "limit=25", "limit=1.5", "limit=999999999", "sort=revenue", "cursor=not-a-uuid",
-      "revenueBand=2345678", "q=fictional-private-customer-8219", "category=SERVICES%27%20OR%201=1--"] ) {
-      const response = await query(q);
-      expect(response.status, q).toBe(400);
-      expect(await response.json()).toEqual({ error: "Invalid request" });
-      expect(response.headers.get("cache-control")).toContain("no-store");
-    }
-    const page = await fetch(`${origin}/discovery?askingPrice=1234567`);
-    expect(page.status).toBe(400);
-    expect(await page.text()).not.toContain("1234567");
-    expect((await fetch(`${origin}/api/discovery`, { method: "POST" })).status).toBe(405);
+  test("SEC-064 qualification decision requires session and MFA", async () => {
+    const response = await fetch(origin + "/api/buyer-qualification", {method:"POST",headers:validHeaders,
+      body:JSON.stringify({action:"approve",userId:randomUUID()})});
+    expect(response.status).toBe(401);
   });
+});
 
-  test("SEC-024 SEC-025 no-filter-differentials and reidentification-regressions", async () => {
-    // All 16 subsets exercise conjunctions; suppression must never match candidate fields.
-    const filters = ["category=SERVICES", "region=WEST", "askingPriceBand=FROM_10L", "revenueBand=FROM_10L"];
-    const before = [];
-    for (let mask = 0; mask < 16; mask++) {
-      const q = filters.filter((_, i) => mask & (1 << i)).join("&");
-      const response = await query(q);
-      expect(response.status).toBe(200);
-      const body = await response.json();
-      expect(body.items.map((x: { id: string }) => x.id)).toContain(visible);
-      if (mask & 11) expect(body.items.map((x: { id: string }) => x.id)).not.toContain(suppressed);
-      before.push({ q, body });
-    }
-    // Change only private figures/location: no count, order, cursor or response may change.
-    await db.listingConfidentialDetail.update({ where: { listingId: visible }, data: {
-      askingPrice: 1_999_991, revenue: 2_499_991, exactLocation: "Different fictional precise address",
-    } });
-    for (const { q, body } of before) expect(await (await query(q)).json()).toEqual(body);
-    for (const q of ["category=FOOD", "region=NORTH", "askingPriceBand=FROM_5L", "revenueBand=BELOW_5L",
-      "region=NORTH&category=FOOD&revenueBand=FROM_1CR"]) {
-      expect(await ids(q)).not.toContain(visible);
-    }
+describe("M3 v1.2 lifecycle contract", () => {
+  const call = (path: string, body: object, cookie?: string, extra: Record<string,string>={}) => fetch(origin+path,{
+    method:"POST",headers:{...validHeaders,...(cookie?{cookie}:{}),...extra},body:JSON.stringify(body)});
+  test("SEC-060 SEC-064 application cannot self-approve and policy defaults closed", async () => {
+    const buyer=await login();
+    const apply=await call('/api/buyer-qualification',{action:'apply',intent:'Fictional acquisition intent',approved:true},buyer.cookie);
+    expect(apply.status).toBe(400);
+    expect((await call('/api/buyer-qualification',{action:'apply',intent:'Fictional acquisition intent'},buyer.cookie)).status).toBe(200);
+    expect((await call('/api/buyer-qualification',{action:'decide',userId:buyer.id,status:'APPROVED',version:1,reason:'FICTIONAL_TEST',policyId:'missing',expiresAt:new Date(Date.now()+60000).toISOString()},buyer.cookie)).status).toBe(403);
+    const admin=await reviewAdmin();
+    expect((await call('/api/buyer-qualification',{action:'decide',userId:buyer.id,status:'APPROVED',version:1,reason:'FICTIONAL_TEST',policyId:'missing',expiresAt:new Date(Date.now()+60000).toISOString()},admin.cookie)).status).toBe(409);
   });
+  test("SEC-062 seller disclosure must be explicit and current", async () => {
+    const seller=await listingSeller();const id=await createListing(seller);
+    const response=await call('/api/disclosure',{action:'propose',listingId:id,revision:1,profile:{businessName:'Fictional transparent business'}},seller.cookie);
+    expect(response.status).toBe(400);
+    expect((await call('/api/disclosure',{action:'consent',profileId:randomUUID(),digest:'a'.repeat(64),accept:true},seller.cookie)).status).toBe(404);
+  });
+});
 
-  test("FUNC-010 FUNC-011 browse-filter pagination-sort is bounded and stable", async () => {
-    for (const sort of ["id-asc", "id-desc"]) {
-      let cursor: string | null = null;
-      const seen: string[] = [];
-      for (let page = 0; page < 30; page++) {
-        const q = `limit=2&sort=${sort}${cursor ? `&cursor=${cursor}` : ""}`;
-        const response = await query(q);
-        expect(response.status).toBe(200);
-        const body = await response.json();
-        expect(body.items.length).toBeLessThanOrEqual(2);
-        expect(await (await query(q)).json()).toEqual(body);
-        seen.push(...body.items.map((x: { id: string }) => x.id));
-        cursor = body.nextCursor;
-        if (!cursor) break;
+describe("M3 v1.2 qualified profiles",()=>{
+  const path='/api/buyer-qualification';const policyId='fictional-local-v12';const terms='FICTIONAL local test terms only. No real legal or eligibility approval.';
+  let admin:Account;let seller:Account;let buyer:Account;let listingId:string;let profileId:string;let digest:string;
+  const profile={businessName:'Fictional Juniper Loom Repair',city:'Fictional Kesarwadi',category:'SERVICES',region:'WEST',askingPrice:1234567,revenue:812345,revenuePeriod:'MONTHLY',periodLabel:'Fictional October 2026',profitLoss:null,operations:'Repairs fictional equipment',assets:'Fictional workshop equipment',liabilities:'Seller reports equipment lease',materialRisks:'Owner dependence; figures not independently checked',ownerInvolvement:'Full time',saleStructure:'Proposed asset sale',saleReason:'Seller reports retirement'};
+  const call=(route:string,body:object,cookie?:string,extra:Record<string,string>={})=>fetch(origin+route,{method:'POST',headers:{...validHeaders,...(cookie?{cookie}:{}),...extra},body:JSON.stringify(body)});
+  const catalog=(cookie?:string,q='')=>fetch(origin+'/api/discovery'+(q?'?'+q:''),{headers:cookie?{cookie}:{}});
+  async function qualification(account:Account){
+    expect((await call(path,{action:'apply',intent:'Fictional acquisition intent'},account.cookie)).status).toBe(200);
+    expect((await call(path,{action:'accept-terms',policyId,terms},account.cookie)).status).toBe(200);
+    const version=(await db.buyerApplication.findUniqueOrThrow({where:{userId:account.id}})).version;
+    expect((await call(path,{action:'decide',userId:account.id,version,status:'APPROVED',reason:'FICTIONAL_TEST',policyId,expiresAt:new Date(Date.now()+3600000).toISOString(),identityReviewed:true,intentReviewed:true,capacityReviewed:true},admin.cookie)).status).toBe(200);
+  }
+  beforeAll(async()=>{
+    await db.businessListing.updateMany({where:{status:'PUBLISHED'},data:{status:'ARCHIVED'}});
+    await db.catalogPolicy.upsert({where:{id:policyId},create:{id:policyId,active:true,fictionalOnly:true,terms},update:{active:true,fictionalOnly:true,terms}});
+    admin=await reviewAdmin();seller=await listingSeller();buyer=await login();
+    listingId=await createListing(seller);await db.businessListing.update({where:{id:listingId},data:{fictional:true}});
+    await submitAndApprove(seller,admin,listingId);
+    expect((await listingPost('publish',listingVersion(listingId,3),admin.cookie)).status).toBe(200);
+    await qualification(buyer);
+  },30000);
+  test('SEC-062 FUNC-024 FUNC-025 exact preview consent and review before disclosure',async()=>{
+    const p=await call('/api/disclosure',{action:'propose',listingId,revision:1,profile},seller.cookie);expect(p.status).toBe(201);
+    const body=await p.json();profileId=body.id;digest=body.digest;
+    expect(body.profile).toEqual(profile);
+    expect(await (await catalog(buyer.cookie)).json()).toEqual({items:[],nextCursor:null});
+    expect((await call('/api/disclosure',{action:'review',profileId,approved:true,reason:'Fictional review',restrictedDataExcluded:true,sellerReported:true},admin.cookie)).status).toBe(409);
+    expect((await call('/api/disclosure',{action:'consent',profileId,digest:'a'.repeat(64),accept:true},seller.cookie)).status).toBe(409);
+    expect((await call('/api/disclosure',{action:'consent',profileId,digest,accept:true},buyer.cookie)).status).toBe(403);
+    expect((await call('/api/disclosure',{action:'consent',profileId,digest,accept:true},seller.cookie)).status).toBe(200);
+    const first=await login();await grantAdmin(first);
+    expect((await call('/api/disclosure',{action:'review',profileId,approved:true,reason:'Fictional review',restrictedDataExcluded:true,sellerReported:true},first.cookie)).status).toBe(403);
+    expect((await call('/api/disclosure',{action:'review',profileId,approved:true,reason:'Fictional review',restrictedDataExcluded:true,sellerReported:true},admin.cookie)).status).toBe(200);
+    const response=await catalog(buyer.cookie);expect(response.status).toBe(200);const b=await response.json();
+    expect(b.items[0].profile).toEqual(profile);expect(b.items[0].missingMetrics).toEqual(['profitLoss']);
+    expect(Object.keys(b).sort()).toEqual(['items','nextCursor']);
+    expect(Object.keys(b.items[0]).sort()).toEqual(['fictional','id','listingId','missingMetrics','profile','provenance']);
+    expect(b.items[0].provenance).toBe('SELLER_REPORTED_UNVERIFIED');
+    expect(JSON.stringify(b)).not.toMatch(/fictional-private-customer|owner@example.test|ownerIdentity|suppliers|contracts|contact/);
+    await expect(appDb.$executeRaw`UPDATE "QualifiedProfile" SET digest='forged' WHERE id=${profileId}`).rejects.toThrow();
+    await expect(appDb.$executeRaw`UPDATE "CatalogPolicy" SET active=true WHERE id=${policyId}`).rejects.toThrow();
+    await expect(appDb.$executeRaw`DELETE FROM "BuyerDecision" WHERE "userId"=${buyer.id}`).rejects.toThrow();
+  });
+  test('SEC-059 SEC-065 unauthorized JSON HTML RSC metadata prefetch caches and legacy IDs',async()=>{
+    const unqualified=await login();
+    for(const cookie of [undefined,unqualified.cookie]){
+      for(const q of ['', 'category=SERVICES','askingPrice=1234567','cursor='+profileId,'sort=invalid']){
+        const r=await catalog(cookie,q);expect(r.status).toBe(cookie?403:401);const text=await r.text();expect(text).not.toMatch(/1234567|812345|Juniper|Kesarwadi/);expect(text).not.toContain(profileId);expect(r.headers.get('cache-control')).toContain('no-store');
       }
-      expect(cursor).toBeNull();
-      expect(new Set(seen).size).toBe(seen.length);
-      const ordered = [...seen].sort();
-      expect(seen).toEqual(sort === "id-asc" ? ordered : ordered.reverse());
-      expect(seen).toEqual(expect.arrayContaining(fixtures));
+      for(const id of [listingId,randomUUID(),'not-an-id']){const r=await fetch(origin+'/api/listings/public?id='+id,{headers:cookie?{cookie}:{}});expect(r.status).toBe(403);expect(await r.json()).toEqual({error:'Access denied'});}
+      for(const h of [{},{rsc:'1'},{rsc:'1','next-router-prefetch':'1'}]){
+        const r=await fetch(origin+'/discovery',{headers:{...(cookie?{cookie}:{}),...h} as Record<string,string>});const t=await r.text();if(!('next-router-prefetch' in h))expect(t).toContain('Buyer qualification required');expect(t).not.toContain(profileId);expect(t).not.toContain(listingId);expect(t).not.toMatch(/Juniper|Kesarwadi|1234567|812345/);expect(r.headers.get('cache-control')).toContain('no-store');
+      }
     }
-    const empty = await query("cursor=ffffffff-ffff-4fff-bfff-ffffffffffff&sort=id-asc");
-    expect(await empty.json()).toEqual({ items: [], nextCursor: null });
+    await db.buyerApplication.create({data:{userId:unqualified.id,intent:'Fictional forged-state probe',state:'APPROVED',policyId,acceptedTerms:terms,expiresAt:new Date(Date.now()+60000)}});
+    expect((await catalog(unqualified.cookie)).status).toBe(403); // A forged flag without a matching independent decision is insufficient.
+    expect((await catalog(buyer.cookie,'askingPrice=1234567')).status).toBe(400);
   });
-
-  test("SEC-023 stale approvals suspended listings and sellers vanish from warmed responses", async () => {
-    expect(await ids()).toContain(visible);
-    const draft = await createListing(seller);
-    expect(await ids()).not.toContain(draft);
-    for (const status of ["DRAFT", "SUBMITTED", "APPROVED", "REJECTED", "SUSPENDED", "ARCHIVED"] as const) {
-      await db.businessListing.update({ where: { id: visible }, data: { status } });
-      expect(await ids()).not.toContain(visible);
+  test('SEC-061 unchanged cookie revocation expiry suspension roles sessions and race ordering',async()=>{
+    for(const state of ['PENDING','REJECTED','REVOKED','EXPIRED']){
+      await db.buyerApplication.update({where:{userId:buyer.id},data:{state}});expect((await catalog(buyer.cookie)).status).toBe(403);
     }
-    await db.businessListing.update({ where: { id: visible }, data: { status: "PUBLISHED" } });
-    await db.listingReview.update({ where: { listingId_revision: { listingId: visible, revision: 1 } }, data: { snapshotEligible: false } });
-    expect(await ids()).not.toContain(visible);
-    await db.listingReview.update({ where: { listingId_revision: { listingId: visible, revision: 1 } }, data: { snapshotEligible: true } });
-    await db.userRole.delete({ where: { userId_role: { userId: seller.id, role: "SELLER" } } });
-    expect((await ids()).filter(id => fixtures.includes(id))).toEqual([]);
-    await db.userRole.create({ data: { userId: seller.id, role: "SELLER" } });
-    await db.businessListing.update({ where: { id: visible }, data: { revision: { increment: 1 } } });
-    expect(await ids()).not.toContain(visible);
-    await db.businessListing.update({ where: { id: visible }, data: { revision: { decrement: 1 } } });
-    expect((await listingPost("suspend", { id: fixtures[2], revision: 1, mutationVersion: 4 }, admin.cookie)).status).toBe(200);
-    expect(await ids()).not.toContain(fixtures[2]);
-    await db.user.update({ where: { id: seller.id }, data: { suspendedAt: new Date() } });
-    expect((await ids()).filter(id => fixtures.includes(id))).toEqual([]);
-    for (const headers of [{}, { rsc: "1" }]) {
-      const response = await fetch(`${origin}/discovery`, { headers: headers as Record<string, string> });
-      const text = await response.text();
-      for (const id of fixtures) expect(text).not.toContain(id);
-    }
-    await db.user.update({ where: { id: seller.id }, data: { suspendedAt: null } });
+    await db.buyerApplication.update({where:{userId:buyer.id},data:{state:'APPROVED',expiresAt:new Date(0)}});expect((await catalog(buyer.cookie)).status).toBe(403);
+    await db.buyerApplication.update({where:{userId:buyer.id},data:{expiresAt:new Date(Date.now()+3600000)}});
+    await db.user.update({where:{id:buyer.id},data:{suspendedAt:new Date()}});expect((await catalog(buyer.cookie)).status).toBe(403);
+    await db.user.update({where:{id:buyer.id},data:{suspendedAt:null}});
+    await db.userRole.delete({where:{userId_role:{userId:buyer.id,role:'BUYER'}}});expect((await catalog(buyer.cookie)).status).toBe(403);
+    await db.userRole.create({data:{userId:buyer.id,role:'BUYER'}});
+    expect((await catalog(buyer.cookie)).status).toBe(200);
+    const decision={action:'decide',userId:buyer.id,version:3,status:'REVOKED',reason:'SECURITY_REVIEW'};
+    const race=await Promise.all([catalog(buyer.cookie),call(path,decision,admin.cookie)]);expect(race[1].status).toBe(200);
+    expect((await catalog(buyer.cookie)).status).toBe(403);
+    expect((await call(path,decision,admin.cookie)).status).toBe(409);
+    expect(await db.buyerDecision.count({where:{userId:buyer.id,state:'REVOKED'}})).toBe(1);
+    // A fresh applicant is separately approved; revoking its actual persisted session denies unchanged cookie.
+    const other=await login();await qualification(other);await db.session.deleteMany({where:{userId:other.id}});expect((await catalog(other.cookie)).status).toBe(403);
+    await qualification(buyer);
   });
-
-  test("SEC-023 query needs no confidential-table access and DB errors are generic", async () => {
+  test('SEC-064 all new mutations require origin CSRF and MFA; no real policy activation',async()=>{
+    const other=await login();expect((await call(path,{action:'apply',intent:'Fictional'},other.cookie)).status).toBe(200);
+    const approval={action:'decide',userId:other.id,version:1,status:'APPROVED',reason:'FICTIONAL_TEST',policyId,expiresAt:new Date(Date.now()+60000).toISOString(),identityReviewed:true,intentReviewed:true,capacityReviewed:true};
+    expect((await call(path,approval,admin.cookie)).status).toBe(409); // No accepted terms.
+    for(const [route,body,cookie] of [[path,{action:'apply',intent:'Fictional'},other.cookie],[path,{action:'accept-terms',policyId,terms},other.cookie],[path,approval,admin.cookie],['/api/disclosure',{action:'propose',listingId,revision:1,profile},seller.cookie],['/api/disclosure',{action:'consent',profileId,digest,accept:true},seller.cookie],['/api/disclosure',{action:'withdraw',profileId},seller.cookie],['/api/disclosure',{action:'review',profileId,approved:false,reason:'Review',restrictedDataExcluded:true,sellerReported:true},admin.cookie]] as const){
+      for(const extra of [{origin:'https://evil.example'},{'sec-fetch-site':'cross-site'},{'x-marketplace-csrf':''}])expect((await call(route,body,cookie,extra as unknown as Record<string,string>)).status).toBe(403);
+    }
+    const self=await call(path,{...approval,userId:admin.id},admin.cookie);expect(self.status).toBe(403);
+    await db.catalogPolicy.update({where:{id:policyId},data:{fictionalOnly:false}});
+    expect((await catalog(buyer.cookie)).status).toBe(403);
+    await db.catalogPolicy.update({where:{id:policyId},data:{fictionalOnly:true}});
+  });
+  test('SEC-063 SEC-065 FUNC-027 restricted data and filter differentials; read audit',async()=>{
+    for(let mask=0;mask<16;mask++){
+      const q=['category=SERVICES','region=WEST','askingPriceBand=FROM_10L','revenueBand=FROM_5L'].filter((_,i)=>mask&(1<<i)).join('&');
+      const b=await (await catalog(buyer.cookie,q)).json();expect(b.items.length).toBe(mask&8?0:1); // Monthly report never silently annualized.
+    }
+    const before=await(await catalog(buyer.cookie)).json();
+    await db.listingConfidentialDetail.update({where:{listingId},data:{askingPrice:4999999,revenue:19999999,exactLocation:'Restricted new private marker'}});
+    expect(await(await catalog(buyer.cookie)).json()).toEqual(before);
     await db.$executeRawUnsafe('REVOKE SELECT ON "ListingConfidentialDetail" FROM marketplace_app');
-    try { expect(await ids()).toContain(visible); }
-    finally { await db.$executeRawUnsafe('GRANT SELECT ON "ListingConfidentialDetail" TO marketplace_app'); }
-    await db.$executeRawUnsafe('REVOKE SELECT ON "ListingPublicTeaser" FROM marketplace_app');
-    try {
-      const response = await query();
-      expect(response.status).toBe(503);
-      expect(response.headers.get("cache-control")).toContain("no-store");
-      expect(await response.json()).toEqual({ error: "Service unavailable" });
-      const page = await fetch(`${origin}/discovery`);
-      const text = await page.text();
-      expect(text).toContain("Discovery is temporarily unavailable");
-      expect(text).not.toMatch(/permission denied|SELECT |ListingPublicTeaser|PrismaClient/);
-    } finally { await db.$executeRawUnsafe('GRANT SELECT ON "ListingPublicTeaser" TO marketplace_app'); }
+    try{expect((await catalog(buyer.cookie)).status).toBe(200);}finally{await db.$executeRawUnsafe('GRANT SELECT ON "ListingConfidentialDetail" TO marketplace_app');}
+    expect((await listingGet('owner',listingId,buyer.cookie)).status).toBe(403);
+    expect(await db.auditEvent.count({where:{kind:'PROFILE_READ',actorId:buyer.id,subjectId:profileId}})).toBeGreaterThan(0);
+    expect(await db.auditEvent.count({where:{kind:'CATALOG_DENIED'}})).toBeGreaterThan(0);
+    expect(log.join('')).not.toContain('Restricted new private marker');
+    for(const h of [{},{rsc:'1'}]){const r=await fetch(origin+'/discovery',{headers:{cookie:buyer.cookie,...h} as Record<string,string>});const t=await r.text();expect(t).toContain(profile.businessName);expect(t).toContain('Not supplied');expect(t).not.toContain(privateMarker);expect(t).not.toContain('Restricted new private marker');expect(r.headers.get('cache-control')).toContain('no-store');}
   });
-
-  test("FUNC-012 responsive-web: keyboard filters, paging, empty and error states", async () => {
-    const expectedMatches = (await ids("category=SERVICES&region=WEST")).length;
-    const browser = await chromium.launch({ headless: true });
-    try {
-      for (const viewport of [{ width: 1280, height: 900 }, { width: 768, height: 1024 }, { width: 390, height: 844 }, { width: 320, height: 740 }]) {
-        const page = await browser.newPage({ viewport });
-        page.setDefaultTimeout(5000);
-        await page.goto(`${origin}/discovery?limit=2`);
-        await page.getByRole("heading", { name: "Find your next business" }).waitFor();
-        expect(await page.locator("article").count()).toBe(2);
-        expect(await page.locator("body").evaluate(el => el.scrollWidth <= window.innerWidth)).toBe(true);
-        await page.keyboard.press("Tab");
-        expect(await page.getByRole("link", { name: "Skip to results" }).evaluate(el => el === document.activeElement)).toBe(true);
-        await page.keyboard.press("Enter");
-        expect(await page.locator("#results").evaluate(el => el === document.activeElement)).toBe(true);
-        const first = await page.locator("article").allTextContents();
-        await page.getByRole("link", { name: "Next page", exact: true }).click();
-        expect(await page.locator("article").allTextContents()).not.toEqual(first);
-        await page.getByRole("link", { name: "Back to first page" }).click();
-        expect(await page.locator("article").allTextContents()).toEqual(first);
-        await page.getByLabel("Category", { exact: true }).selectOption("SERVICES");
-        await page.getByLabel("Broad region").selectOption("WEST");
-        await page.getByRole("button", { name: "Apply filters" }).click();
-        expect(page.url()).toContain("category=SERVICES");
-        expect(await page.locator("article").count()).toBe(expectedMatches);
-        expect(await page.locator("body").innerText()).toMatch(/fictional demo/i);
-        await page.screenshot({ path: `/tmp/m3-discovery-${viewport.width}.png`, fullPage: true });
-        await page.getByLabel("Category", { exact: true }).selectOption("FOOD");
-        await page.getByRole("button", { name: "Apply filters" }).click();
-        expect(await page.getByRole("status").innerText()).toContain("No published teasers");
-        await page.goto(`${origin}/discovery?region=precise-address`);
-        expect(await page.getByRole("heading", { name: "Invalid filters" }).count()).toBe(1);
-        await page.close();
+  test('SEC-062 current revision seller eligibility and explicit withdrawal fail closed',async()=>{
+    await db.businessListing.update({where:{id:listingId},data:{revision:2}});expect((await(await catalog(buyer.cookie)).json()).items).toEqual([]);
+    await db.businessListing.update({where:{id:listingId},data:{revision:1}});
+    await db.user.update({where:{id:seller.id},data:{suspendedAt:new Date()}});expect((await(await catalog(buyer.cookie)).json()).items).toEqual([]);
+    await db.user.update({where:{id:seller.id},data:{suspendedAt:null}});
+    expect((await call('/api/disclosure',{action:'withdraw',profileId},seller.cookie)).status).toBe(200);
+    expect((await(await catalog(buyer.cookie)).json()).items).toEqual([]);
+  });
+  test('FUNC-026 bounded private pagination responsive UI and cache revocation',async()=>{
+    const created:string[]=[];
+    for(let i=0;i<3;i++){
+      const id=await createListing(seller);await db.businessListing.update({where:{id},data:{fictional:true}});
+      await submitAndApprove(seller,admin,id);expect((await listingPost('publish',listingVersion(id,3),admin.cookie)).status).toBe(200);
+      const proposed=await call('/api/disclosure',{action:'propose',listingId:id,revision:1,profile:{...profile,businessName:'Fictional screening business '+i,revenuePeriod:'ANNUAL',periodLabel:'Fictional FY 2025–26'}},seller.cookie);
+      const p=await proposed.json();expect(proposed.status).toBe(201);created.push(p.id);
+      expect((await call('/api/disclosure',{action:'consent',profileId:p.id,digest:p.digest,accept:true},seller.cookie)).status).toBe(200);
+      expect((await call('/api/disclosure',{action:'review',profileId:p.id,approved:true,reason:'Fictional disclosure checked',restrictedDataExcluded:true,sellerReported:true},admin.cookie)).status).toBe(200);
+    }
+    for(const sort of ['id-asc','id-desc']){
+      let cursor:string|null=null;const seen:string[]=[];
+      for(let i=0;i<4;i++){
+        const r=await catalog(buyer.cookie,'limit=1&sort='+sort+(cursor?'&cursor='+cursor:''));expect(r.status).toBe(200);const b=await r.json();expect(b.items.length).toBeLessThanOrEqual(1);seen.push(...b.items.map((x:{id:string})=>x.id));cursor=b.nextCursor;if(!cursor)break;
       }
-    } finally { await browser.close(); }
-  }, 30_000);
+      expect(cursor).toBeNull();expect(seen).toEqual(sort==='id-asc'?[...created].sort():[...created].sort().reverse());
+    }
+    for(const q of ['limit=0','limit=25','limit=1.5','category=SERVICES&category=FOOD','sort=askingPrice','contact=probe'])expect((await catalog(buyer.cookie,q)).status).toBe(400);
+    const browser=await chromium.launch({headless:true});
+    try{
+      const context=await browser.newContext();
+      const {token}=await requestLink(buyer.email,async email=>(await context.request.post(origin+'/api/auth/request-link',{headers:validHeaders,data:{email}})).status());
+      expect((await context.request.post(origin+'/api/auth/verify-link',{headers:validHeaders,data:{token}})).status()).toBe(200);
+      for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
+        const page=await context.newPage();await page.setViewportSize(viewport);page.setDefaultTimeout(5000);
+        await page.goto(origin+'/discovery?limit=1');await page.getByRole('heading',{name:'Find your next business'}).waitFor();
+        expect(await page.locator('article').count()).toBe(1);expect(await page.locator('body').evaluate(el=>el.scrollWidth<=innerWidth)).toBe(true);
+        await page.getByRole('link',{name:'Next page',exact:true}).click();await page.getByRole('link',{name:'Back to first page'}).click();
+        await page.getByLabel('Category',{exact:true}).selectOption('FOOD');await page.getByRole('button',{name:'Apply filters'}).click();
+        expect(await page.getByRole('status').innerText()).toContain('No authorized profiles');await page.close();
+      }
+      const page=await context.newPage();await page.goto(origin+'/discovery');
+      await db.buyerApplication.update({where:{userId:buyer.id},data:{state:'REVOKED'}});
+      await page.reload();await page.getByRole('heading',{name:'Buyer qualification required'}).waitFor();
+      expect(await page.content()).not.toContain('Fictional screening business');
+    }finally{await browser.close();}
+    await db.buyerApplication.update({where:{userId:buyer.id},data:{state:'APPROVED'}});
+    await db.$executeRawUnsafe('REVOKE SELECT ON "QualifiedProfile" FROM marketplace_app');
+    try{const r=await catalog(buyer.cookie);expect(r.status).toBe(503);expect(await r.json()).toEqual({error:'Service unavailable'});}
+    finally{await db.$executeRawUnsafe('GRANT SELECT ON "QualifiedProfile" TO marketplace_app');}
+  },30000);
 
 });

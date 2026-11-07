@@ -6,9 +6,9 @@ export default function Home() {
     <main>
       <h1>Business Marketplace</h1>
       <p>Private marketplace preview · Starter businesses</p>
-      <p><Link href="/discovery">Browse published businesses</Link></p>
+      <p><a href="/discovery">Private buyer marketplace</a></p>
       <section className="account-panel" aria-labelledby="account-title"><h2 id="account-title">Account and sign-in</h2>
-        <p>Browse public teasers without signing in. Sign in to manage your account or seller listings.</p>
+        <p>Listings are available only to separately approved, qualified buyers. Sign in to manage your application, account or seller listings.</p>
         <AuthPanel />
       </section>
       <p><Link href="/listings">Open the listing workspace</Link></p>

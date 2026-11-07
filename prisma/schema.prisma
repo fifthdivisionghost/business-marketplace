@@ -27,6 +27,11 @@ model User {
   twoFactor        TwoFactor?
   businessListings BusinessListing[]
   listingReviews   ListingReview[]
+  buyerApplication BuyerApplication?
+  buyerDecisions BuyerDecision[] @relation("BuyerDecisions")
+  buyerReviewDecisions BuyerDecision[] @relation("BuyerReviewActor")
+  qualifiedProfiles QualifiedProfile[] @relation("ProfileSeller")
+  profileDecisions ProfileDecision[]
 
 }
 
@@ -230,6 +235,7 @@ model BusinessListing {
   detail          ListingConfidentialDetail?
   reviews         ListingReview[]
   publicTeaser    ListingPublicTeaser?
+  qualifiedProfiles QualifiedProfile[]
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -337,4 +343,82 @@ model LegacyListingPublication {
   capturedAt DateTime @default(now())
 
   @@id([listingId, revision])
+}
+
+// No production policy is provisioned. Only disposable fictional test policies
+// can be exercised until founder/compliance policy and terms are approved.
+model CatalogPolicy {
+  id String @id
+  fictionalOnly Boolean @default(true)
+  active Boolean @default(false)
+  terms String
+  applications BuyerApplication[]
+  decisions BuyerDecision[]
+}
+model BuyerApplication {
+  userId String @id
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  intent String
+  state String @default("PENDING")
+  version Int @default(1)
+  policyId String?
+  policy CatalogPolicy? @relation(fields: [policyId], references: [id], onDelete: Restrict)
+  acceptedTerms String?
+  expiresAt DateTime?
+  updatedAt DateTime @updatedAt
+}
+model BuyerDecision {
+  id String @id @default(uuid())
+  userId String
+  user User @relation("BuyerDecisions", fields: [userId], references: [id], onDelete: Restrict)
+  actorId String
+  actor User @relation("BuyerReviewActor", fields: [actorId], references: [id], onDelete: Restrict)
+  version Int
+  state String
+  reason String
+  method String
+  scope String @default("STARTER_CATALOG")
+  policyId String?
+  policy CatalogPolicy? @relation(fields: [policyId], references: [id], onDelete: Restrict)
+  expiresAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([userId, createdAt])
+}
+model QualifiedProfile {
+  id String @id @default(uuid())
+  listingId String
+  listing BusinessListing @relation(fields: [listingId], references: [id], onDelete: Restrict)
+  sellerId String
+  seller User @relation("ProfileSeller", fields: [sellerId], references: [id], onDelete: Restrict)
+  revision Int
+  data Json
+  digest String
+  createdAt DateTime @default(now())
+  consent ProfileConsent?
+  decision ProfileDecision?
+  withdrawal ProfileWithdrawal?
+  @@index([listingId, revision])
+}
+model ProfileConsent {
+  profileId String @id
+  profile QualifiedProfile @relation(fields: [profileId], references: [id], onDelete: Restrict)
+  sellerId String
+  digest String
+  terms String
+  createdAt DateTime @default(now())
+}
+model ProfileDecision {
+  profileId String @id
+  profile QualifiedProfile @relation(fields: [profileId], references: [id], onDelete: Restrict)
+  actorId String
+  actor User @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  approved Boolean
+  reason String
+  createdAt DateTime @default(now())
+}
+model ProfileWithdrawal {
+  profileId String @id
+  profile QualifiedProfile @relation(fields: [profileId], references: [id], onDelete: Restrict)
+  actorId String
+  createdAt DateTime @default(now())
 }

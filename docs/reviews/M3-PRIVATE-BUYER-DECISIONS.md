@@ -2,7 +2,7 @@
 
 **Date:** 7 November 2026 (Asia/Kolkata)  
 **Source:** Founder product-direction decision in the current working conversation.  
-**Status:** Product direction accepted; engineering **NOT IMPLEMENTED**; eligibility, seller-disclosure policy, legal and security gates **PENDING**. This document is not a claim of completed identity or financial verification, qualified legal advice, tested code, or authority to merge/deploy.
+**Status:** Product direction accepted; engineering implemented and tested for fictional local fixtures only; real eligibility, seller-disclosure policy, legal and human security gates **PENDING**. This document is not a claim of completed identity or financial verification, qualified legal advice, tested code, or authority to merge/deploy.
 
 ## Founder-confirmed product direction
 
@@ -56,3 +56,7 @@ The founder selected these conservative *preliminary* outcomes under the former 
 The v1.1 M3 draft PR and its 40/40 development/production evidence establish working unauthenticated discovery **under the old spec only**. They cannot establish v1.2 buyer qualification, authorization, approved-buyer disclosure, seller consent or leakage protection. The acceptance matrix preserves 99 original IDs and appends 16 new ones (SEC-059–066, FUNC-023–028, OPS-020–021), all new statuses NOT WRITTEN.
 
 Implement and validate using actual PostgreSQL, Next.js HTTP/RSC/HTML and a development+compiled production regression suite, security test-first red evidence, lint/typecheck/build/audit and migration checks. Document evidence and obtain attributable human approval. **Do not mark SEC-025 PASS, merge PR #5, deploy, admit external buyers, or begin M4** before M3 v1.2 and this gate are approved.
+
+## Engineering implementation update — 7 November 2026
+
+The [v1.2 engineering review](M3-PRIVATE-BUYER-REVIEW.md) now records qualification, immutable seller-consented profiles, private catalog barriers and actual test evidence. The earlier NOT IMPLEMENTED status is historical. All unresolved founder/compliance decisions above remain unresolved; no real eligibility standards or contractual terms were invented. Real admissions and real disclosure authorization are hard-disabled. Fictional operator-created policies in the disposable loopback test database exercise the mechanics only. Human reassessment and M3 acceptance remain pending.

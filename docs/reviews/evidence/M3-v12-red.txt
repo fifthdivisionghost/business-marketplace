@@ -1,0 +1,86 @@
+
+> business-marketplace@0.1.0 test
+> node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run tests/integration/auth.test.ts -t M3 v1.2
+
+
+ RUN  v5.1.0 /Users/manthanrajput/Projects/business-marketplace
+
+ ❯ tests/integration/auth.test.ts (39 tests | 4 failed | 35 skipped) 2615ms
+   ❯ M3 v1.2 private boundary red (2)
+     × SEC-059 unauthorized-all-surfaces 749ms
+     × SEC-064 qualification decision requires session and MFA 157ms
+   ❯ M3 v1.2 lifecycle contract (2)
+     × SEC-060 SEC-064 application cannot self-approve and policy defaults closed 64ms
+     × SEC-062 seller disclosure must be explicit and current 546ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/integration/auth.test.ts > M3 v1.2 private boundary red > SEC-059 unauthorized-all-surfaces
+AssertionError: expected [ 401, 403 ] to include 200
+ ❯ tests/integration/auth.test.ts:1221:27
+    1219|       for (const path of ["/api/discovery", `/api/listings/public?id=$…
+    1220|         const response = await fetch(origin + path, { headers: cookie …
+    1221|         expect([401,403]).toContain(response.status);
+       |                           ^
+    1222|         expect(response.headers.get("cache-control")).toContain("no-st…
+    1223|       }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  tests/integration/auth.test.ts > M3 v1.2 private boundary red > SEC-064 qualification decision requires session and MFA
+AssertionError: expected 404 to be 401 // Object.is equality
+
+- Expected
++ Received
+
+- 401
++ 404
+
+ ❯ tests/integration/auth.test.ts:1236:29
+    1234|     const response = await fetch(origin + "/api/buyer-qualification", …
+    1235|       body:JSON.stringify({action:"approve",userId:randomUUID()})});
+    1236|     expect(response.status).toBe(401);
+       |                             ^
+    1237|   });
+    1238| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  tests/integration/auth.test.ts > M3 v1.2 lifecycle contract > SEC-060 SEC-064 application cannot self-approve and policy defaults closed
+AssertionError: expected 404 to be 400 // Object.is equality
+
+- Expected
++ Received
+
+- 400
++ 404
+
+ ❯ tests/integration/auth.test.ts:1246:26
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  tests/integration/auth.test.ts > M3 v1.2 lifecycle contract > SEC-062 seller disclosure must be explicit and current
+AssertionError: expected 404 to be 400 // Object.is equality
+
+- Expected
++ Received
+
+- 400
++ 404
+
+ ❯ tests/integration/auth.test.ts:1255:29
+    1253|     const seller=await listingSeller();const id=await createListing(se…
+    1254|     const response=await call('/api/disclosure',{action:'propose',list…
+    1255|     expect(response.status).toBe(400);
+       |                             ^
+    1256|     expect((await call('/api/disclosure',{action:'consent',profileId:r…
+    1257|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 35 skipped (39)
+   Start at  10:34:06
+   Duration  2.92s (tests 93%, import 6%, transform 2%)
