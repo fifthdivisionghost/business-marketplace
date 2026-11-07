@@ -2,7 +2,7 @@
 
 Date: 6 November 2026 (Asia/Kolkata). SPEC v1.1. Branch: `feat/m3-public-discovery`; baseline/main: `8d80e82c7527284caf72d78971c83fe60cda155a`.
 
-**Engineering checks complete; human privacy review NOT PERFORMED. SEC-025 remains BLOCKED pending dated human evidence. M3 is a STOP gate. M4 has not started.** The milestone commit is the commit introducing this report; its full SHA and draft PR URL are supplied in the delivery and PR. Review with `git diff 8d80e82c7527284caf72d78971c83fe60cda155a..HEAD`.
+**Engineering checks complete; preliminary human decisions received on 7 November 2026, but required confidentiality reassessments and formal review are NOT COMPLETE. SEC-025 remains BLOCKED. M3 is a STOP gate; M4 has not started.** The milestone commit is the commit introducing this report; its full SHA and draft PR URL are supplied in the delivery and PR. Review with `git diff 8d80e82c7527284caf72d78971c83fe60cda155a..HEAD`.
 
 ## Implementation and model
 
@@ -105,4 +105,4 @@ Production admin/email, legal review, NDA/grants, files/scanning, downloads, inq
 
 ## Final packaging — 7 November 2026
 
-Resumed from the staged M3 changes using repository files and terminal commands only. Trimmed trailing blank lines from the three saved test logs so the staged whitespace check succeeds. No application or test code changed after the final 40/40 development and production runs above; those suites were preserved rather than rerun. All 99 IDs and requirement statements, local documentation links and unchanged SPEC were rechecked before commit. Human confidentiality review remains pending.
+Resumed from the staged M3 changes using repository files and terminal commands only. Trimmed trailing blank lines from the three saved test logs so the staged whitespace check succeeds. No application or test code changed after the final 40/40 development and production runs above; those suites were preserved rather than rerun. All 99 IDs and requirement statements, local documentation links and unchanged SPEC were rechecked before commit. Preliminary human hold decisions have been recorded; full confidentiality review and explicit gate approval remain pending.
