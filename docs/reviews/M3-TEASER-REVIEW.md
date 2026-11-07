@@ -1,5 +1,8 @@
 # M3 Buyer Discovery — engineering evidence and human privacy review inputs
 
+> **SUPERSEDED ACCESS MODEL — SPEC v1.2 (7 November 2026):** This report records real v1.1 unauthenticated-teaser engineering and preliminary human hold decisions; it is **not** approval of the founder's new private, professionally and financially qualified-buyer marketplace. The code in draft PR #5 still exposes anonymous teaser routes until replaced and security-tested. Buyer qualification, seller-approved rich listing profiles, new tests and human reassessment are outstanding. See [M3 private-buyer decisions](M3-PRIVATE-BUYER-DECISIONS.md). SEC-025 remains BLOCKED; no merge, real-buyer rollout or M4.
+
+
 Date: 6 November 2026 (Asia/Kolkata). SPEC v1.1. Branch: `feat/m3-public-discovery`; baseline/main: `8d80e82c7527284caf72d78971c83fe60cda155a`.
 
 **Engineering checks complete; preliminary human decisions received on 7 November 2026, but required confidentiality reassessments and formal review are NOT COMPLETE. SEC-025 remains BLOCKED. M3 is a STOP gate; M4 has not started.** The milestone commit is the commit introducing this report; its full SHA and draft PR URL are supplied in the delivery and PR. Review with `git diff 8d80e82c7527284caf72d78971c83fe60cda155a..HEAD`.
